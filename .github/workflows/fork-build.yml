@@ -46,7 +46,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: marius-bughiu/dotnet
-          ref: 6913c8dcd357bb595d321350a5a9b2c6fdd11caf
+          ref: 698904f1358f2564c1325b8582806ce93a389e80
           path: tooling
           sparse-checkout: .github/fork-release
           persist-credentials: false
