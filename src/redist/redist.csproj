@@ -40,6 +40,7 @@
   <Import Project="targets\GenerateBundledVersions.targets" />
   <Import Project="targets\Crossgen.targets" />
   <Import Project="targets\GenerateLayout.targets" />
+  <Import Project="..\..\.github\fork-release\WindowsCandidate.targets" Condition="'$(ForeverWindowsInputs)' != ''" />
   <Import Project="targets\GenerateMSBuildExtensions.targets" />
   <Import Project="targets\FileExtensions.targets" />
   

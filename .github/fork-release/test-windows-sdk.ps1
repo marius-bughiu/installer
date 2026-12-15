@@ -1,0 +1,103 @@
+[CmdletBinding()]
+param([Parameter(Mandatory)][string]$Inputs,[Parameter(Mandatory)][string]$Stage)
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+$version = '8.0.134-forever.116'
+$runtime = '8.0.116'
+$files = Join-Path $Stage 'files'
+$reference = Join-Path $env:RUNNER_TEMP 'extracted-windows-sdk'
+$checks = [ordered]@{}
+$pins = Get-Content -Raw '.github/fork-release/windows-candidate.json' | ConvertFrom-Json -AsHashtable
+function Get-SoleFile([string]$dir, [string]$name) {
+    $matches = @(Get-ChildItem -LiteralPath $dir -Recurse -File -Filter $name)
+    if ($matches.Count -ne 1) { throw "Expected one $name in $dir, found $($matches.Count)." }
+    return $matches[0].FullName
+}
+function Invoke-Dotnet([string]$hostPath, [string[]]$Arguments) {
+    $output = @(& $hostPath @Arguments)
+    if ($LASTEXITCODE) { $output | Write-Host; throw "dotnet $($Arguments -join ' ') failed: $LASTEXITCODE" }
+    return $output
+}
+function Get-PayloadHash([string]$archive, [string]$member) {
+    $z = [IO.Compression.ZipFile]::OpenRead($archive)
+    try {
+        $entry = $z.GetEntry($member)
+        if (-not $entry) { throw "Missing $member in $archive" }
+        $stream = $entry.Open()
+        try { return (Get-FileHash -InputStream $stream -Algorithm SHA256).Hash } finally { $stream.Dispose() }
+    } finally { $z.Dispose() }
+}
+$toolReceipt = Get-Content -Raw -LiteralPath (Get-SoleFile (Join-Path $Inputs 'sdk') 'toolset-receipt.json') | ConvertFrom-Json -AsHashtable
+if ($toolReceipt.sdkSource -ne $pins.sdk.source -or $toolReceipt.sdk -ne $version) { throw 'SDK source or version receipt mismatch.' }
+$expected = [ordered]@{}
+$runtimeZip = Get-SoleFile (Join-Path $Inputs 'runtime') "dotnet-runtime-$runtime-win-x64.zip"
+$aspnetZip = Get-SoleFile (Join-Path $Inputs 'aspnet') "aspnetcore-runtime-$runtime-win-x64.zip"
+foreach ($dll in @('System.Private.CoreLib','System.Net.Security','System.Security.Cryptography','System.Net.Http','System.Net.Quic')) {
+    $path = "shared/Microsoft.NETCore.App/$runtime/$dll.dll"; $expected[$path] = Get-PayloadHash $runtimeZip $path
+}
+foreach ($dll in @('Microsoft.AspNetCore.Server.Kestrel.Core','Microsoft.AspNetCore.Components.Server','Microsoft.AspNetCore.SignalR.Core','Microsoft.AspNetCore.Identity','Microsoft.AspNetCore.Mvc.Core','Microsoft.AspNetCore.Mvc.Formatters.Xml')) {
+    $path = "shared/Microsoft.AspNetCore.App/$runtime/$dll.dll"; $expected[$path] = Get-PayloadHash $aspnetZip $path
+}
+$fxr = "host/fxr/$runtime/hostfxr.dll"; $expected[$fxr] = Get-PayloadHash $runtimeZip $fxr
+foreach ($dll in $toolReceipt.assemblies.Keys) { $expected["sdk/$version/$dll"] = $toolReceipt.assemblies[$dll].sha256 }
+function Test-Layout([string]$layout, [string]$label) {
+    $hostPath = Join-Path $layout 'dotnet.exe'
+    foreach ($path in $expected.Keys) {
+        if ((Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $layout $path)).Hash -ne $expected[$path]) { throw "$label binary hash mismatch for $path" }
+    }
+    $sdkPath = Join-Path $layout "sdk/$version"
+    $stamps = @(Get-Content -LiteralPath (Join-Path $sdkPath '.toolsetversion'))
+    if ($stamps[0] -ne $pins.sdk.source -or $stamps[1] -ne $version) { throw "$label SDK source/version mismatch" }
+    foreach ($pack in @('Microsoft.NETCore.App.Ref','Microsoft.AspNetCore.App.Ref','Microsoft.NETCore.App.Host.win-x64')) {
+        if (-not (Test-Path -LiteralPath (Join-Path $layout "packs/$pack/$runtime"))) { throw "$label missing $pack/$runtime" }
+    }
+    $project = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP "forever-sdk-smoke-$label")
+    Push-Location $project.FullName
+    try {
+        @{sdk=@{version=$version;rollForward='disable';allowPrerelease=$true}} | ConvertTo-Json | Set-Content global.json
+        '<configuration><packageSources><clear/></packageSources></configuration>' | Set-Content NuGet.Config
+        @"
+<Project Sdk="Microsoft.NET.Sdk.Web"><PropertyGroup><TargetFramework>net8.0</TargetFramework><RuntimeFrameworkVersion>$runtime</RuntimeFrameworkVersion><ImplicitUsings>enable</ImplicitUsings><NuGetAudit>false</NuGetAudit></PropertyGroup></Project>
+"@ | Set-Content Smoke.csproj
+        @'
+using System.Net;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
+var builder = WebApplication.CreateBuilder(args);
+builder.WebHost.ConfigureKestrel(k => k.Listen(IPAddress.Loopback, 0));
+await using var app = builder.Build();
+app.MapGet("/", () => "Forever CLR Windows SDK");
+await app.StartAsync();
+var features = app.Services.GetRequiredService<IServer>().Features;
+using var client = new HttpClient();
+var url = features.Get<IServerAddressesFeature>()!.Addresses.Single();
+if (await client.GetStringAsync(url) != "Forever CLR Windows SDK") throw new Exception("Unexpected response");
+if (Environment.Version.ToString() != "8.0.116") throw new Exception($"Unexpected runtime {Environment.Version}");
+Console.WriteLine("Kestrel assembly: " + typeof(Microsoft.AspNetCore.Server.Kestrel.Core.KestrelServerOptions).Assembly.Location);
+await app.StopAsync();
+'@ | Set-Content Program.cs
+        $env:DOTNET_ROOT = $layout
+        $env:DOTNET_MULTILEVEL_LOOKUP = '0'
+        $env:DOTNET_CLI_HOME = $project.FullName
+        $env:NUGET_PACKAGES = Join-Path $project.FullName 'cache'
+        $selected = @(Invoke-Dotnet $hostPath @('--version'))[-1]
+        if ($selected -ne $version) { throw "$label selected $selected instead of $version" }
+        Invoke-Dotnet $hostPath @('--list-runtimes') | Out-Host
+        Invoke-Dotnet $hostPath @('restore','Smoke.csproj','--configfile','NuGet.Config') | Out-Host
+        Invoke-Dotnet $hostPath @('build','Smoke.csproj','-c','Release','--no-restore') | Out-Host
+        Invoke-Dotnet $hostPath @('run','--project','Smoke.csproj','-c','Release','--no-build','--no-restore') | Out-Host
+        $checks[$label] = 'Pinned SDK and framework, source hashes, offline restore, build and Kestrel loopback request passed.'
+    } finally { Pop-Location }
+}
+$zip = Join-Path $files "dotnet-sdk-$version-win-x64.zip"
+[IO.Compression.ZipFile]::ExtractToDirectory($zip, $reference)
+if ((Get-FileHash (Join-Path $reference 'dotnet.exe')).Hash -ne (Get-PayloadHash $runtimeZip 'dotnet.exe')) { throw 'Archived dotnet muxer differs from the runtime candidate.' }
+Test-Layout $reference 'zip'
+$installed = Join-Path $env:ProgramFiles 'dotnet'
+if (Test-Path -LiteralPath (Join-Path $installed "sdk/$version")) { throw 'The worker already has this SDK, before native installation.' }
+$installer = Join-Path $files "dotnet-sdk-$version-win-x64.exe"
+$process = Start-Process -FilePath $installer -ArgumentList @('/install','/quiet','/norestart','/log', "$env:RUNNER_TEMP\forever-sdk-install.log") -Wait -PassThru
+if ($process.ExitCode -notin @(0,3010)) { Get-Content "$env:RUNNER_TEMP/forever-sdk-install.log" -Tail 100; throw "WiX Burn returned $($process.ExitCode)" }
+Test-Layout $installed 'installer'
+$receipt = [ordered]@{sdk=$version;runtime=$runtime;source=(git rev-parse HEAD);inputs=$pins;checkedBinaries=$expected;checks=$checks}
+$receipt | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath (Join-Path $Stage 'installer-receipt.json')
