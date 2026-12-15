@@ -56,9 +56,10 @@ $config.configuration.packageSources.AppendChild($source) | Out-Null
 $properties = @("/p:ForeverWindowsInputs=$local", "/p:Version=$version", '/p:DotNetUseShippingVersions=true', '/p:PreReleaseVersionLabel=forever', '/p:PreReleaseVersionIteration=116',
     "/p:MicrosoftDotnetToolsetInternalPackageVersion=$version", "/p:MicrosoftNETCoreAppRuntimewinx64PackageVersion=$runtime",
     "/p:MicrosoftNETCoreAppHostwinx64PackageVersion=$runtime", "/p:MicrosoftNETCoreAppRefPackageVersion=$runtime",
-    "/p:MicrosoftNETCoreDotNetHostResolverPackageVersion=$runtime", "/p:MicrosoftAspNetCoreAppRuntimewinx64PackageVersion=$runtime",
+    '/p:MicrosoftDotNetCliUtilsPackageVersion=8.0.134-servicing.26528.8', "/p:MicrosoftAspNetCoreAppRuntimewinx64PackageVersion=$runtime",
     "/p:MicrosoftAspNetCoreAppRefPackageVersion=$runtime", "/p:VSRedistCommonAspNetCoreSharedFrameworkx6480PackageVersion=$runtime",
-    "/p:MicrosoftAspNetCoreAppRefInternalPackageVersion=$runtime", '/p:MonoWorkloadManifestVersion=8.0.34', '/p:DISABLE_CROSSGEN=1',
+    "/p:MicrosoftAspNetCoreAppRefInternalPackageVersion=$runtime", '/p:MonoWorkloadManifestVersion=8.0.34',
+    '/p:AspNetCorePackageVersionFor80Templates=8.0.34', '/p:DISABLE_CROSSGEN=1',
     '/p:SdkBrandName=Forever%20CLR%20.NET%20SDK%208.0.134-forever.116')
 try {
     $config.Save($configPath)

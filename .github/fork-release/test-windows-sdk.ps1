@@ -46,6 +46,10 @@ function Test-Layout([string]$layout, [string]$label) {
         if ((Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $layout $path)).Hash -ne $expected[$path]) { throw "$label binary hash mismatch for $path" }
     }
     $sdkPath = Join-Path $layout "sdk/$version"
+    # Visual Studio's insertion packages build separately from the redistributed SDK.
+    if (@(Get-ChildItem -LiteralPath $sdkPath -Recurse -File -Filter 'hostfxr.dll').Count -ne 0) {
+        throw "$label SDK contains an additional hostfxr binary outside the serviced host layout"
+    }
     $stamps = @(Get-Content -LiteralPath (Join-Path $sdkPath '.toolsetversion'))
     if ($stamps[0] -ne $pins.sdk.source -or $stamps[1] -ne $version) { throw "$label SDK source/version mismatch" }
     foreach ($pack in @('Microsoft.NETCore.App.Ref','Microsoft.AspNetCore.App.Ref','Microsoft.NETCore.App.Host.win-x64')) {
@@ -90,6 +94,11 @@ await app.StopAsync();
     } finally { Pop-Location }
 }
 $zip = Join-Path $files "dotnet-sdk-$version-win-x64.zip"
+$zipFile = [IO.Compression.ZipFile]::OpenRead($zip)
+try {
+    $hostEntries = @($zipFile.Entries | Where-Object Name -eq 'hostfxr.dll')
+    if ($hostEntries.Count -ne 1 -or $hostEntries[0].FullName -ne $fxr) { throw 'Unexpected hostfxr layout in the Windows SDK ZIP.' }
+} finally { $zipFile.Dispose() }
 [IO.Compression.ZipFile]::ExtractToDirectory($zip, $reference)
 if ((Get-FileHash (Join-Path $reference 'dotnet.exe')).Hash -ne (Get-PayloadHash $runtimeZip 'dotnet.exe')) { throw 'Archived dotnet muxer differs from the runtime candidate.' }
 Test-Layout $reference 'zip'
