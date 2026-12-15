@@ -96,8 +96,10 @@ Test-Layout $reference 'zip'
 $installed = Join-Path $env:ProgramFiles 'dotnet'
 if (Test-Path -LiteralPath (Join-Path $installed "sdk/$version")) { throw 'The worker already has this SDK, before native installation.' }
 $installer = Join-Path $files "dotnet-sdk-$version-win-x64.exe"
+python .github/fork-release/verify-burn.py $installer $version $runtime
+if ($LASTEXITCODE) { throw 'Native installer identity check failed.' }
 $process = Start-Process -FilePath $installer -ArgumentList @('/install','/quiet','/norestart','/log', "$env:RUNNER_TEMP\forever-sdk-install.log") -Wait -PassThru
 if ($process.ExitCode -notin @(0,3010)) { Get-Content "$env:RUNNER_TEMP/forever-sdk-install.log" -Tail 100; throw "WiX Burn returned $($process.ExitCode)" }
 Test-Layout $installed 'installer'
 $receipt = [ordered]@{sdk=$version;runtime=$runtime;source=(git rev-parse HEAD);inputs=$pins;checkedBinaries=$expected;checks=$checks}
-$receipt | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath (Join-Path $Stage 'installer-receipt.json')
+$receipt | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath (Join-Path $env:RUNNER_TEMP 'installer-receipt.json')

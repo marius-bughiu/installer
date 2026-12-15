@@ -1,14 +1,17 @@
 name: Windows installer integration candidate
 on:
+  workflow_call:
   pull_request:
     branches: [release/8.0.1xx]
     paths:
       - '.github/fork-release/windows-candidate.json'
       - '.github/fork-release/compose-windows.ps1'
       - '.github/fork-release/test-windows-sdk.ps1'
+      - '.github/fork-release/verify-burn.py'
       - '.github/fork-release/WindowsCandidate.targets'
       - '.github/workflows/windows-installer-candidate.yml'
       - 'src/redist/redist.csproj'
+      - '.github/workflows/fork-build.yml'
 permissions:
   contents: read
   actions: read
@@ -20,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           sparse-checkout: .github/fork-release
           persist-credentials: false
       - name: Validate PowerShell and look for the reviewed input manifest
@@ -36,20 +39,22 @@ jobs:
           if (Test-Path .github/fork-release/windows-candidate.json) {
             Get-Content -Raw .github/fork-release/windows-candidate.json | ConvertFrom-Json | Out-Null
             'ready=true' >> $env:GITHUB_OUTPUT
+          } elseif ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {
+            throw 'The canonical candidate requires pinned component inputs.'
           } else {
             'ready=false' >> $env:GITHUB_OUTPUT
             'Waiting for immutable component artifact pins.' >> $env:GITHUB_STEP_SUMMARY
           }
   installer:
     needs: inputs
-    if: needs.inputs.outputs.pinned == 'true' && github.event.pull_request.head.repo.full_name == github.repository
+    if: needs.inputs.outputs.pinned == 'true' && (github.event.pull_request.head.repo.full_name == github.repository || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/release/8.0.1xx'))
     runs-on: windows-2022
     timeout-minutes: 180
     steps:
       - run: git config --global core.longpaths true
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - name: Get the immutable SDK candidate tooling revision
         id: source
@@ -86,8 +91,15 @@ jobs:
         run: ./.github/fork-release/test-windows-sdk.ps1 -Inputs "$env:RUNNER_TEMP/inputs" -Stage "$env:RUNNER_TEMP/installer-stage"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: windows-installer-candidate-${{ github.run_attempt }}
+          name: ${{ github.event_name == 'workflow_dispatch' && format('release-input-{0}', github.run_attempt) || format('windows-installer-candidate-{0}', github.run_attempt) }}
           path: ${{ runner.temp }}/installer-stage
           if-no-files-found: error
           compression-level: 0
+          retention-days: 7
+      - name: Save the installer source and test receipt
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-installer-receipt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/installer-receipt.json
+          if-no-files-found: error
           retention-days: 7
