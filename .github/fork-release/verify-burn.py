@@ -7,6 +7,16 @@ import tempfile
 from xml.etree import ElementTree as ET
 
 
+def verify_registration(version, sdk):
+    numeric = [int(n) for n in version.split(".")]
+    major, minor, patch = (int(n) for n in sdk.split("-")[0].split("."))
+    # Arcade's FileVersion combines the upstream SDK minor and feature band.
+    if len(numeric) != 4 or numeric[:2] != [major, minor * 100 + patch // 100] or numeric[2] // 100 != patch % 100:
+        raise ValueError(f"Unexpected WiX Burn registration version {numeric} for {sdk}")
+    if sdk.rsplit('.', 1)[-1].endswith('0') and numeric[3] % 100 != 1:
+        raise ValueError(f"Initial train revision requires Arcade build-of-day 1: {version}")
+
+
 def verify(exe, sdk, runtime):
     with exe.open("rb") as binary:
         binary.seek(0x3c)
@@ -40,11 +50,7 @@ def verify(exe, sdk, runtime):
     registration = manifest.find("{*}Registration")
     if registration is None:
         raise ValueError("Missing WiX Burn registration")
-    numeric = [int(n) for n in registration.attrib["Version"].split(".")]
-    major, minor, patch = (int(n) for n in sdk.split("-")[0].split("."))
-    # Arcade's FileVersion combines the upstream SDK minor and feature band.
-    if len(numeric) != 4 or numeric[:2] != [major, minor * 100 + patch // 100] or numeric[2] // 100 != patch % 100:
-        raise ValueError(f"Unexpected WiX Burn registration version {numeric} for {sdk}")
+    verify_registration(registration.attrib["Version"], sdk)
     print("Validated SDK, runtime and ASP.NET Core versions and native registration", registration.attrib["Version"])
 
 

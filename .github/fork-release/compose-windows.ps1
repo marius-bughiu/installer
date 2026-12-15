@@ -2,10 +2,16 @@
 param([Parameter(Mandatory)][string]$Inputs,[Parameter(Mandatory)][string]$Stage)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
-$version = '8.0.134-forever.116'
-$runtime = '8.0.116'
+$version = '8.0.134-forever.1160'
+$runtime = '8.0.1160'
 $root = (Get-Location).Path
 $pins = Get-Content -Raw '.github/fork-release/windows-candidate.json' | ConvertFrom-Json -AsHashtable
+if ($pins['apphost-x86'].source -ne $pins.runtime.source -or $pins['apphost-arm64'].source -ne $pins.runtime.source) {
+    throw 'Windows runtime and each native apphost must come from the same source revision.'
+}
+if ($pins.aspnetMsi.source -ne $pins.aspnet.source) {
+    throw 'The Windows ASP.NET Core framework and its native installers have different source revisions.'
+}
 foreach ($key in @('aspnet', 'aspnetMsi')) {
     $component = Join-Path $Inputs $key
     $manifest = Get-Content -Raw (Join-Path $component 'manifest.json') | ConvertFrom-Json -AsHashtable
@@ -53,14 +59,14 @@ $source = $config.CreateElement('add'); $source.SetAttribute('key', 'forever-clr
 $config.configuration.packageSources.AppendChild($source) | Out-Null
 # Keep independent workload manifests at the upstream baseline. Only the local, pinned
 # host, runtimes, targeting packs and toolset are substituted in the native build.
-$properties = @("/p:ForeverWindowsInputs=$local", "/p:Version=$version", '/p:DotNetUseShippingVersions=true', '/p:PreReleaseVersionLabel=forever', '/p:PreReleaseVersionIteration=116',
+$properties = @("/p:ForeverWindowsInputs=$local", "/p:Version=$version", '/p:DotNetUseShippingVersions=true', '/p:PreReleaseVersionLabel=forever', '/p:PreReleaseVersionIteration=1160',
     "/p:MicrosoftDotnetToolsetInternalPackageVersion=$version", "/p:MicrosoftNETCoreAppRuntimewinx64PackageVersion=$runtime",
     "/p:MicrosoftNETCoreAppHostwinx64PackageVersion=$runtime", "/p:MicrosoftNETCoreAppRefPackageVersion=$runtime",
     '/p:MicrosoftDotNetCliUtilsPackageVersion=8.0.134-servicing.26528.8', "/p:MicrosoftAspNetCoreAppRuntimewinx64PackageVersion=$runtime",
     "/p:MicrosoftAspNetCoreAppRefPackageVersion=$runtime", "/p:VSRedistCommonAspNetCoreSharedFrameworkx6480PackageVersion=$runtime",
     "/p:MicrosoftAspNetCoreAppRefInternalPackageVersion=$runtime", '/p:MonoWorkloadManifestVersion=8.0.34',
     '/p:AspNetCorePackageVersionFor80Templates=8.0.34', '/p:DISABLE_CROSSGEN=1',
-    '/p:SdkBrandName=Forever%20CLR%20.NET%20SDK%208.0.134-forever.116')
+    '/p:SdkBrandName=Forever%20CLR%20.NET%20SDK%208.0.134-forever.1160')
 try {
     $config.Save($configPath)
     & .\build.cmd -configuration Release -architecture x64 -pack @properties

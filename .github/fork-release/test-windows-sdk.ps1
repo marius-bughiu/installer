@@ -2,8 +2,8 @@
 param([Parameter(Mandatory)][string]$Inputs,[Parameter(Mandatory)][string]$Stage)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
-$version = '8.0.134-forever.116'
-$runtime = '8.0.116'
+$version = '8.0.134-forever.1160'
+$runtime = '8.0.1160'
 $files = Join-Path $Stage 'files'
 $reference = Join-Path $env:RUNNER_TEMP 'extracted-windows-sdk'
 $checks = [ordered]@{}
@@ -85,7 +85,7 @@ var features = app.Services.GetRequiredService<IServer>().Features;
 using var client = new HttpClient();
 var url = features.Get<IServerAddressesFeature>()!.Addresses.Single();
 if (await client.GetStringAsync(url) != "Forever CLR Windows SDK") throw new Exception("Unexpected response");
-if (Environment.Version.ToString() != "8.0.116") throw new Exception($"Unexpected runtime {Environment.Version}");
+if (Environment.Version.ToString() != "8.0.1160") throw new Exception($"Unexpected runtime {Environment.Version}");
 Console.WriteLine("Kestrel assembly: " + typeof(Microsoft.AspNetCore.Server.Kestrel.Core.KestrelServerOptions).Assembly.Location);
 await app.StopAsync();
 '@ | Set-Content Program.cs
@@ -110,6 +110,12 @@ try {
 } finally { $zipFile.Dispose() }
 [IO.Compression.ZipFile]::ExtractToDirectory($zip, $reference)
 if ((Get-FileHash (Join-Path $reference 'dotnet.exe')).Hash -ne (Get-PayloadHash $runtimeZip 'dotnet.exe')) { throw 'Archived dotnet muxer differs from the runtime candidate.' }
+foreach ($fx in @(@('Microsoft.NETCore.App', $pins.runtime.source), @('Microsoft.AspNetCore.App', $pins.aspnet.source))) {
+    $metadata = @(Get-Content -LiteralPath (Join-Path $reference "shared/$($fx[0])/$runtime/.version"))
+    if ($metadata.Count -lt 2 -or $metadata[0] -ne $fx[1] -or $metadata[1] -ne $runtime) {
+        throw "$($fx[0]) archive source or version stamp mismatch."
+    }
+}
 Test-Layout $reference 'zip'
 $installed = Join-Path $env:ProgramFiles 'dotnet'
 if (Test-Path -LiteralPath (Join-Path $installed "sdk/$version")) { throw 'The worker already has this SDK, before native installation.' }

@@ -8,6 +8,7 @@ on:
       - '.github/fork-release/compose-windows.ps1'
       - '.github/fork-release/test-windows-sdk.ps1'
       - '.github/fork-release/verify-burn.py'
+      - '.github/fork-release/test_burn_versions.py'
       - '.github/fork-release/WindowsCandidate.targets'
       - '.github/workflows/windows-installer-candidate.yml'
       - 'src/redist/redist.csproj'
@@ -26,6 +27,8 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           sparse-checkout: .github/fork-release
           persist-credentials: false
+      - name: Test the native first-release version contract
+        run: python .github/fork-release/test_burn_versions.py
       - name: Validate PowerShell and look for the reviewed input manifest
         id: pins
         shell: pwsh
