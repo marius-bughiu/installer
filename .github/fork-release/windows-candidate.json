@@ -1,0 +1,56 @@
+{
+  "aspnet": {
+    "repository": "aspnetcore",
+    "run": 49658026014,
+    "sha": "cfd8534934dd0fb64528136c38f94bb0fde3e591",
+    "source": "cfd8534934dd0fb64528136c38f94bb0fde3e591",
+    "id": 16935371818,
+    "name": "windows-aspnetcore-inputs-1",
+    "sha256": "6fa4076c00578496aad4c8f52d7c9fa8ae1bda458af2122013e44974ca6b2f2f"
+  },
+  "aspnetMsi": {
+    "repository": "aspnetcore",
+    "run": 49658026014,
+    "sha": "cfd8534934dd0fb64528136c38f94bb0fde3e591",
+    "source": "cfd8534934dd0fb64528136c38f94bb0fde3e591",
+    "id": 16935791040,
+    "name": "windows-aspnetcore-msi-1",
+    "sha256": "269b28d1e429f355cb7fbd1930f7fed567a4c9e72f98b9f1f233058fb6222f4a"
+  },
+  "apphost-x86": {
+    "repository": "runtime",
+    "run": 49657843982,
+    "sha": "6668c0b45b16f04e590bbcc69c8b153b04dcc45e",
+    "source": "6668c0b45b16f04e590bbcc69c8b153b04dcc45e",
+    "id": 16936681930,
+    "name": "runtime-apphost-win-x86-1",
+    "sha256": "44cf4e53db1b6d18b879e1fd69ffae5474c2859332d119f88209fe6797109c06"
+  },
+  "apphost-arm64": {
+    "repository": "runtime",
+    "run": 49657843982,
+    "sha": "6668c0b45b16f04e590bbcc69c8b153b04dcc45e",
+    "source": "6668c0b45b16f04e590bbcc69c8b153b04dcc45e",
+    "id": 16935446981,
+    "name": "runtime-apphost-win-arm64-1",
+    "sha256": "72e187d936d45eba879fb62f570fe27664eb28ffec032850fc74c66ca1315610"
+  },
+  "runtime": {
+    "repository": "runtime",
+    "run": 49657838547,
+    "sha": "6668c0b45b16f04e590bbcc69c8b153b04dcc45e",
+    "source": "6668c0b45b16f04e590bbcc69c8b153b04dcc45e",
+    "id": 16937009499,
+    "name": "runtime-win-x64-1",
+    "sha256": "b4190476ff11b9977af59599f1d488236c20b0e033737a235ba0eb50a4f97eb9"
+  },
+  "sdk": {
+    "repository": "sdk",
+    "run": 49661659383,
+    "sha": "46a99b08591e57965daffb6e9c3f0df65220431f",
+    "source": "46a99b08591e57965daffb6e9c3f0df65220431f",
+    "id": 16937935513,
+    "name": "windows-sdk-toolset-1",
+    "sha256": "252e50fb3877298fcf1d2005eeaad49337f0b576540c4de25d213aa4c643d155"
+  }
+}
