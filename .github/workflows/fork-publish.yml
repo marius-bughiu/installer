@@ -16,7 +16,7 @@ on:
         options: [preview, train-stage]
         default: preview
       train_version:
-        description: Upstream .NET 10 patch for train previews and staging (e.g. 10.0.16)
+        description: Upstream .NET 10 patch or correction (e.g. 10.0.16 or 10.0.16-r1)
         type: string
         required: false
       plan_sha:
@@ -50,7 +50,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: marius-bughiu/dotnet
-          ref: 957d5ca7949d65dda7d53a23f25950eb3e16905d
+          ref: 5569420106d1fec0511082104e3e9caa088bb998
           path: tooling
           sparse-checkout: .github/fork-release
           persist-credentials: false
@@ -150,7 +150,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: marius-bughiu/dotnet
-          ref: 957d5ca7949d65dda7d53a23f25950eb3e16905d
+          ref: 5569420106d1fec0511082104e3e9caa088bb998
           path: tooling
           sparse-checkout: .github/fork-release
           persist-credentials: false
@@ -187,7 +187,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: marius-bughiu/dotnet
-          ref: 957d5ca7949d65dda7d53a23f25950eb3e16905d
+          ref: 5569420106d1fec0511082104e3e9caa088bb998
           path: tooling
           sparse-checkout: .github/fork-release
           persist-credentials: false
