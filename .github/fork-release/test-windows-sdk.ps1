@@ -39,12 +39,21 @@ foreach ($dll in @('Microsoft.AspNetCore.Server.Kestrel.Core','Microsoft.AspNetC
     $path = "shared/Microsoft.AspNetCore.App/$runtime/$dll.dll"; $expected[$path] = Get-PayloadHash $aspnetZip $path
 }
 $fxr = "host/fxr/$runtime/hostfxr.dll"; $expected[$fxr] = Get-PayloadHash $runtimeZip $fxr
+foreach ($arch in @('x64','x86','arm64')) {
+    $component = if ($arch -eq 'x64') { 'runtime' } else { "apphost-$arch" }
+    $id = "Microsoft.NETCore.App.Host.win-$arch"
+    $package = Get-SoleFile (Join-Path $Inputs $component) "$id.$runtime.nupkg"
+    $asset = "runtimes/win-$arch/native/apphost.exe"
+    $expected["packs/$id/$runtime/$asset"] = Get-PayloadHash $package $asset
+}
 foreach ($dll in $toolReceipt.assemblies.Keys) { $expected["sdk/$version/$dll"] = $toolReceipt.assemblies[$dll].sha256 }
 function Test-Layout([string]$layout, [string]$label) {
     $hostPath = Join-Path $layout 'dotnet.exe'
     foreach ($path in $expected.Keys) {
         if ((Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $layout $path)).Hash -ne $expected[$path]) { throw "$label binary hash mismatch for $path" }
     }
+    $desktop = Join-Path $layout 'shared/Microsoft.WindowsDesktop.App/8.0.34/Microsoft.WindowsDesktop.App.deps.json'
+    if (-not (Test-Path -LiteralPath $desktop)) { throw "$label missing upstream WindowsDesktop 8.0.34" }
     $sdkPath = Join-Path $layout "sdk/$version"
     # Visual Studio's insertion packages build separately from the redistributed SDK.
     if (@(Get-ChildItem -LiteralPath $sdkPath -Recurse -File -Filter 'hostfxr.dll').Count -ne 0) {
@@ -105,10 +114,14 @@ Test-Layout $reference 'zip'
 $installed = Join-Path $env:ProgramFiles 'dotnet'
 if (Test-Path -LiteralPath (Join-Path $installed "sdk/$version")) { throw 'The worker already has this SDK, before native installation.' }
 $installer = Join-Path $files "dotnet-sdk-$version-win-x64.exe"
+$signature = Get-AuthenticodeSignature -LiteralPath $installer
+$signer = if ($signature.SignerCertificate) { $signature.SignerCertificate.Subject } else { $null }
+Write-Host "Windows installer Authenticode status: $($signature.Status), signer: $signer"
+
 python .github/fork-release/verify-burn.py $installer $version $runtime
 if ($LASTEXITCODE) { throw 'Native installer identity check failed.' }
 $process = Start-Process -FilePath $installer -ArgumentList @('/install','/quiet','/norestart','/log', "$env:RUNNER_TEMP\forever-sdk-install.log") -Wait -PassThru
 if ($process.ExitCode -notin @(0,3010)) { Get-Content "$env:RUNNER_TEMP/forever-sdk-install.log" -Tail 100; throw "WiX Burn returned $($process.ExitCode)" }
 Test-Layout $installed 'installer'
-$receipt = [ordered]@{sdk=$version;runtime=$runtime;source=(git rev-parse HEAD);inputs=$pins;checkedBinaries=$expected;checks=$checks}
+$receipt = [ordered]@{sdk=$version;runtime=$runtime;source=(git rev-parse HEAD);inputs=$pins;authenticode=@{status=$signature.Status.ToString();signer=$signer};runtimeIdentifier='win-x64';apphostTargets=@('win-x64','win-x86','win-arm64');windowsDesktop='8.0.34';checkedBinaries=$expected;checks=$checks}
 $receipt | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath (Join-Path $env:RUNNER_TEMP 'installer-receipt.json')

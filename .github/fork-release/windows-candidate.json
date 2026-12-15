@@ -46,11 +46,11 @@
   },
   "sdk": {
     "repository": "sdk",
-    "run": 49647303181,
-    "sha": "4b8780ca06c5eaed218ed59f7cb0185eac0346f7",
-    "source": "4b8780ca06c5eaed218ed59f7cb0185eac0346f7",
-    "id": 16930592458,
+    "run": 49651568318,
+    "sha": "b5f00c66803b36aa0f05a33eb0a3af89608e929d",
+    "source": "b5f00c66803b36aa0f05a33eb0a3af89608e929d",
+    "id": 16933660612,
     "name": "windows-sdk-toolset-1",
-    "sha256": "746409aa7a8aa3b9ba0de85007d6e6c9b0e2612675a31ac52695323d4b9f2d49"
+    "sha256": "754a3f95a484662a5c0d560540b77612ab336fd43a988279b8b8bce4ee5399c1"
   }
 }
