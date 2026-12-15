@@ -2,7 +2,7 @@
 
 Forever CLR is an independent, open-source project that maintains .NET 8 after Microsoft's end of support by backporting applicable security fixes. This repository assembles the Windows x64 SDK installer and ZIP from pinned components. The central release records the component versions included in each download.
 
-The servicing branch here is [`release/8.0.1xx`](https://github.com/marius-bughiu/installer/tree/release/8.0.1xx). Each stable .NET `10.0.P` servicing release maps to one Forever CLR `8.0.(100 + P)` release after all applicable advisories are resolved. For example, `10.0.16` maps to `8.0.116`. The SDK keeps its own feature-band version. Public NuGet packages use the `Forever.` prefix and preserve upstream assembly names. [Version policy](https://github.com/marius-bughiu/dotnet#release-versions)
+The servicing branch here is [`release/8.0.1xx`](https://github.com/marius-bughiu/installer/tree/release/8.0.1xx). The initial Forever CLR release for .NET `10.0.16` is numbered `8.0.1160`. The SDK keeps its upstream feature band and adds the Forever CLR revision, giving `8.0.134-forever.1160` for this release. Public NuGet packages use the `Forever.` prefix and preserve upstream assembly names. [Release and correction rules](https://github.com/marius-bughiu/dotnet/blob/release/8.0.1xx/.github/fork-release/README.md#record-the-release-evidence)
 
 [Download Forever CLR releases](https://github.com/marius-bughiu/dotnet/releases) · [Track this component’s advisories](https://github.com/marius-bughiu/installer/issues?q=is%3Aissue+label%3Anet8-servicing) · [Build this component](https://github.com/marius-bughiu/installer/blob/release/8.0.1xx/.github/fork-release/build.md)
 

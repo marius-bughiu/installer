@@ -9,6 +9,7 @@ on:
         default: validate
 permissions:
   contents: read
+  actions: read
 jobs:
   verify:
     runs-on: ubuntu-24.04
@@ -46,7 +47,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: marius-bughiu/dotnet
-          ref: 957d5ca7949d65dda7d53a23f25950eb3e16905d
+          ref: 5569420106d1fec0511082104e3e9caa088bb998
           path: tooling
           sparse-checkout: .github/fork-release
           persist-credentials: false
@@ -58,40 +59,6 @@ jobs:
           FORK_VALIDATION_SDK_MAJOR: '8'
         run: python3 tooling/.github/fork-release/test_packages.py
   build:
-    if: inputs.operation == 'build'
     needs: verify
-    runs-on: windows-2022
-    timeout-minutes: 360
-    steps:
-      - name: Enable Windows long Git paths
-        shell: pwsh
-        run: git config --global core.longpaths true
-      - name: Check out fork at the dispatched commit
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          submodules: false
-          persist-credentials: false
-      - name: Create empty release stage
-        id: stage
-        shell: pwsh
-        run: |
-          $stage = Join-Path $env:RUNNER_TEMP ("fork-release-" + [Guid]::NewGuid().ToString())
-          New-Item -ItemType Directory -Path $stage | Out-Null
-          "RELEASE_STAGE=$stage" >> $env:GITHUB_ENV
-          "path=$stage" >> $env:GITHUB_OUTPUT
-      - name: Select Visual Studio 2022 MSBuild
-        uses: microsoft/setup-msbuild@30375c66a4eea26614e0d39710365f22f8b0af57 # v3
-        with:
-          vs-version: '[17.0,18.0)'
-      - name: Build and verify Windows x64 artifacts
-        shell: pwsh
-        run: ./.github/fork-release/build.ps1
-      - name: Save candidate from this build attempt
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: release-input-${{ github.run_attempt }}
-          path: ${{ steps.stage.outputs.path }}
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 7
+    if: inputs.operation == 'build'
+    uses: ./.github/workflows/windows-installer-candidate.yml
