@@ -61,5 +61,14 @@
     "id": 17017226434,
     "name": "web-project-templates-1",
     "sha256": "b8ae7fd6f0e5dbb22451b8140f8f5f5aab5181714e9f86eacf334df4f715b4cd"
+  },
+  "windowsdesktop": {
+    "repository": "windowsdesktop",
+    "run": 49848271250,
+    "sha": "2c3df5903a7027f9ca0ceb65755075e90fefde88",
+    "source": "2c3df5903a7027f9ca0ceb65755075e90fefde88",
+    "id": 17023344242,
+    "name": "windowsdesktop-input-1",
+    "sha256": "934a30ab9f78b5b9b46c0a9f4de0f4ff864d3bf2b7f6deafeb45712e9e27fdeb"
   }
 }

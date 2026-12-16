@@ -45,7 +45,10 @@ jobs:
             if ($errors) { throw ($errors -join [Environment]::NewLine) }
           }
           if (Test-Path .github/fork-release/windows-candidate.json) {
-            Get-Content -Raw .github/fork-release/windows-candidate.json | ConvertFrom-Json | Out-Null
+            $pins = Get-Content -Raw .github/fork-release/windows-candidate.json | ConvertFrom-Json -AsHashtable
+            if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch' -and -not $pins.ContainsKey('windowsdesktop')) {
+              throw 'The canonical candidate requires the reviewed Windows Desktop input.'
+            }
             'ready=true' >> $env:GITHUB_OUTPUT
           } elseif ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {
             throw 'The canonical candidate requires pinned component inputs.'
