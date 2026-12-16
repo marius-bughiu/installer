@@ -7,6 +7,7 @@ $runtime = '8.0.1160'
 $files = Join-Path $Stage 'files'
 $reference = Join-Path $env:RUNNER_TEMP 'extracted-windows-sdk'
 $checks = [ordered]@{}
+$toolsRoot = (Get-Location).Path
 $pins = Get-Content -Raw '.github/fork-release/windows-candidate.json' | ConvertFrom-Json -AsHashtable
 function Get-SoleFile([string]$dir, [string]$name) {
     $matches = @(Get-ChildItem -LiteralPath $dir -Recurse -File -Filter $name)
@@ -29,6 +30,11 @@ function Get-PayloadHash([string]$archive, [string]$member) {
 }
 $toolReceipt = Get-Content -Raw -LiteralPath (Get-SoleFile (Join-Path $Inputs 'sdk') 'toolset-receipt.json') | ConvertFrom-Json -AsHashtable
 if ($toolReceipt.sdkSource -ne $pins.sdk.source -or $toolReceipt.sdk -ne $version) { throw 'SDK source or version receipt mismatch.' }
+$sdkVerification = Join-Path $toolsRoot 'candidate-helper/.github/fork-release/verify-sdk-payloads.py'
+$trustFormatPath = Join-Path $Inputs 'sdk/sdk-trust-format.json'
+$trustFormat = if (Test-Path -LiteralPath $trustFormatPath) {
+    Get-Content -Raw -LiteralPath $trustFormatPath | ConvertFrom-Json -AsHashtable
+} else { $null }
 $expected = [ordered]@{}
 $runtimeZip = Get-SoleFile (Join-Path $Inputs 'runtime') "dotnet-runtime-$runtime-win-x64.zip"
 $aspnetZip = Get-SoleFile (Join-Path $Inputs 'aspnet') "aspnetcore-runtime-$runtime-win-x64.zip"
@@ -139,7 +145,49 @@ Console.WriteLine(assembly);
             Invoke-Dotnet $hostPath @('run','--project','Desktop/SmokeDesktop.csproj','-c','Release','--no-restore','--',
                 (Join-Path $layout "shared/Microsoft.WindowsDesktop.App/$desktopVersion/System.Windows.Forms.dll")) | Out-Host
         }
-        $checks[$label] = 'Pinned SDK and framework, source hashes, offline restore, build and Kestrel loopback request passed.'
+        foreach ($sample in @(@('webapp','SingleOrg'), @('mvc','SingleOrg'), @('webapi','SingleOrg'), @('webapp','None'))) {
+            $template = $sample[0]
+            $authentication = $sample[1]
+            $destination = "$template-$authentication"
+            $newArgs = @('new',$template,'--auth',$authentication,'--framework','net8.0','--language','C#','--no-restore','-o',$destination)
+            if ($authentication -eq 'SingleOrg') { $newArgs += '--calls-graph' }
+            Invoke-Dotnet $hostPath $newArgs | Out-Host
+            $projectFile = Get-SoleFile $destination '*.csproj'
+            [xml]$templateProject = Get-Content -Raw -LiteralPath $projectFile
+            $expectedReferences = if ($authentication -eq 'SingleOrg') {
+                $values = @{
+                    'Microsoft.Identity.Web' = '3.16.0'
+                    'Microsoft.Identity.Web.GraphServiceClient' = '3.16.0'
+                    'Microsoft.Identity.Web.DownstreamApi' = '3.16.0'
+                    'System.Security.Cryptography.Pkcs' = '9.0.21'
+                }
+                if ($template -ne 'webapi') { $values['Microsoft.Identity.Web.UI'] = '3.16.0' }
+                $values
+            } else { @{} }
+
+            $references = @($templateProject.SelectNodes('//PackageReference') |
+                Where-Object { $_.Include -like 'Microsoft.Identity.Web*' -or $_.Include -eq 'System.Security.Cryptography.Pkcs' })
+            if ($references.Count -ne $expectedReferences.Count) { throw "$label $destination dependency set differs from the reviewed templates." }
+            foreach ($reference in $references) {
+                if ($expectedReferences[$reference.Include] -ne $reference.Version) {
+                    throw "$label $destination has unexpected $($reference.Include) version $($reference.Version)."
+                }
+            }
+
+            Invoke-Dotnet $hostPath @('restore',$projectFile,'--source','https://api.nuget.org/v3/index.json') | Out-Host
+            $assetsPath = Join-Path (Split-Path $projectFile) 'obj/project.assets.json'
+            $assets = Get-Content -Raw -LiteralPath $assetsPath | ConvertFrom-Json -AsHashtable
+            foreach ($id in $expectedReferences.Keys) {
+                if (-not $assets.targets['net8.0'].ContainsKey("$id/$($expectedReferences[$id])")) {
+                    throw "$label $destination did not resolve $id $($expectedReferences[$id])."
+                }
+            }
+        }
+        if ($trustFormat) {
+            python $sdkVerification $layout --expected-format-sha256 $trustFormat.formatter_sha256
+            if ($LASTEXITCODE) { throw "$label SDK trust bundle or formatter verification failed." }
+        }
+        $checks[$label] = 'Pinned layouts, offline build, Kestrel, and installed web template restores passed.'
     } finally { Pop-Location }
 }
 $zip = Join-Path $files "dotnet-sdk-$version-win-x64.zip"
