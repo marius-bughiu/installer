@@ -1,30 +1,80 @@
-name: Verify NuGet in the installed Windows SDK
-on:
-  workflow_dispatch:
-    inputs:
-      build_run:
-        description: Canonical SDK build run to test
-        type: string
-        required: true
-      nuget_commit:
-        description: Exact reviewed NuGet source SHA in the candidate
-        type: string
-        required: true
-      sdk_version:
-        description: SDK version in the candidate
-        type: string
-        required: true
+name: Verify installed NuGet with its pinned test submodule
+on: workflow_dispatch
 
 permissions:
   actions: read
   contents: read
 
 jobs:
-  regressions:
-    uses: marius-bughiu/dotnet/.github/workflows/test-packaged-nuget.yml@f5da40ca3049b3e59c30ac3f6e8e5149983d9c07
-    with:
-      build_run: ${{ inputs.build_run }}
-      tooling_commit: f5da40ca3049b3e59c30ac3f6e8e5149983d9c07
-      nuget_commit: ${{ inputs.nuget_commit }}
-      sdk_version: ${{ inputs.sdk_version }}
-      layout: windows-installed
+  nuget:
+    if: github.repository == 'marius-bughiu/installer' && github.ref == 'refs/heads/verification/8.0.1160-installed-nuget-localization'
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - name: Check out the reviewed release test tooling
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: marius-bughiu/dotnet
+          ref: ffdd4b805ec23c46bcc099b4ba547fad4db3cc15
+          path: release-tools
+          sparse-checkout: .github/fork-release
+          persist-credentials: false
+      - name: Check out the reviewed NuGet test source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: marius-bughiu/NuGet.Client
+          ref: 1a1973d437c1aa60482e8ecd5e6cd5af1b379128
+          path: nuget-source
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 8.0.134
+      - name: Confirm the immutable Windows test input
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $run = gh api repos/marius-bughiu/installer/actions/runs/49861847420 | ConvertFrom-Json
+          $artifact = gh api repos/marius-bughiu/installer/actions/artifacts/17028609084 | ConvertFrom-Json
+          if ($run.head_sha -ne 'ca2df817b369c89044e1905f18a15984d0ea8cfb' -or
+              $run.head_branch -ne 'release/8.0.1xx' -or $run.conclusion -ne 'success' -or
+              $run.path -ne '.github/workflows/fork-build.yml' -or $run.run_attempt -ne 1 -or
+              $artifact.workflow_run.id -ne $run.id -or $artifact.expired -or
+              $artifact.name -ne 'release-input-1' -or
+              $artifact.digest -ne 'sha256:61317266e32b664f1563ae449a9e0a88cf7345c6a93ea99cd73a79f91409203b') {
+            throw 'Windows input differs from the verified canonical candidate.'
+          }
+          $localization = git -C nuget-source/submodules/NuGet.Build.Localization rev-parse HEAD
+          if ($localization -ne 'f15db7b7c6f5affbea268632ef8333d2687c8031') { throw 'Unexpected NuGet test submodule.' }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: '17028609084'
+          run-id: '49861847420'
+          github-token: ${{ github.token }}
+          path: candidate
+          merge-multiple: true
+      - name: Install the verified Windows SDK on the test runner
+        shell: pwsh
+        run: |
+          $bootstrap = Get-Command dotnet -CommandType Application | Select-Object -First 1 -ExpandProperty Source
+          $version = '8.0.134-forever.1160'
+          $installer = Get-Item -LiteralPath "candidate/files/dotnet-sdk-$version-win-x64.exe"
+          if ((Get-FileHash $installer.FullName).Hash -ne 'cc13bfb6ebf3e496e975750fd2ba812a0f2bf7859ca35dc2dde6d5cb6b021e97') { throw 'Unexpected EXE digest.' }
+          $result = Start-Process -FilePath $installer.FullName -ArgumentList @('/install','/quiet','/norestart') -Wait -PassThru
+          if ($result.ExitCode -notin @(0,3010)) { throw "SDK install failed: $($result.ExitCode)" }
+          $root = Join-Path $env:ProgramFiles 'dotnet'
+          "BOOTSTRAP_DOTNET=$bootstrap" >> $env:GITHUB_ENV
+          "CANDIDATE_DOTNET=$root/dotnet.exe" >> $env:GITHUB_ENV
+          "CANDIDATE_SDK_DIR=$root/sdk/$version" >> $env:GITHUB_ENV
+          "CANDIDATE_TEST_HOST_VERSION=$version" >> $env:GITHUB_ENV
+      - name: Verify package source mapping against the packaged NuGet assemblies
+        shell: pwsh
+        run: |
+          python release-tools/.github/fork-release/verify-nuget-regressions.py --group mapping --source nuget-source --sdk-directory $env:CANDIDATE_SDK_DIR --build-dotnet $env:BOOTSTRAP_DOTNET --test-dotnet $env:CANDIDATE_DOTNET --test-sdk $env:CANDIDATE_TEST_HOST_VERSION
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Verify source credential scope against the packaged NuGet assemblies
+        shell: pwsh
+        run: |
+          python release-tools/.github/fork-release/verify-nuget-regressions.py --group credentials --source nuget-source --sdk-directory $env:CANDIDATE_SDK_DIR --build-dotnet $env:BOOTSTRAP_DOTNET --test-dotnet $env:CANDIDATE_DOTNET --test-sdk $env:CANDIDATE_TEST_HOST_VERSION
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
