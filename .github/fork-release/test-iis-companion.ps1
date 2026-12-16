@@ -112,8 +112,14 @@ try {
         Invoke-AppCmd @('add', 'site', "/name:$site", "/bindings:http/127.0.0.1:$($port):", "/physicalPath:$appRoot") | Out-Host
         try {
             Invoke-AppCmd @('set', 'app', "$site/", "/applicationPool:$site") | Out-Host
-            $response = Invoke-RestMethod -Uri "http://127.0.0.1:$port/" -TimeoutSec 60
-            if ($response -ne "Forever CLR $version") { throw "Unexpected out-of-process response: $response" }
+            Invoke-AppCmd @('add', 'module', "/name:$moduleName", "/app.name:$site/") | Out-Host
+            $response = Invoke-WebRequest -Uri "http://127.0.0.1:$port/" -TimeoutSec 60 -SkipHttpErrorCheck
+            if ($response.StatusCode -ne 200 -or $response.Content -ne "Forever CLR $version") {
+                Write-Host "IIS status $($response.StatusCode): $($response.Content)"
+                Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='IIS AspNetCore Module V2'} -MaxEvents 5 -ErrorAction SilentlyContinue |
+                    Format-List TimeCreated, Id, Message | Out-Host
+                throw 'The Windows IIS out-of-process candidate did not respond as expected.'
+            }
             [xml]$workers = (Invoke-AppCmd @('list', 'wp', "/apppool.name:$site", '/xml') -join "`n")
             $worker = $workers.SelectSingleNode('/appcmd/WP')
             if (-not $worker) { throw 'IIS did not start the candidate worker process.' }
@@ -124,9 +130,9 @@ try {
                 archive = $archiveName
                 archiveSha256 = (Get-FileHash -LiteralPath $archive).Hash.ToLowerInvariant()
                 moduleSha256 = (Get-FileHash -LiteralPath $handler).Hash.ToLowerInvariant()
-                response = $response
+                response = $response.Content
             }
             $receipt | ConvertTo-Json | Set-Content (Join-Path $env:RUNNER_TEMP 'iis-companion-receipt.json')
         } finally { Invoke-AppCmd @('delete', 'site', $site) | Out-Host }
     } finally { Invoke-AppCmd @('delete', 'apppool', $site) | Out-Host }
-} finally { Invoke-AppCmd @('uninstall', 'module', "/name:$moduleName") | Out-Host }
+} finally { Invoke-AppCmd @('uninstall', 'module', $moduleName) | Out-Host }
