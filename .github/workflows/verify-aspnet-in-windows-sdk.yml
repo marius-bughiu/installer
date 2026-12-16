@@ -17,9 +17,9 @@ permissions:
 
 jobs:
   regressions:
-    uses: marius-bughiu/dotnet/.github/workflows/test-packaged-aspnet.yml@c46c1704de24cd3e72c1a2050acee3212813fbfe
+    uses: marius-bughiu/dotnet/.github/workflows/test-packaged-aspnet.yml@93bab4a9caf3ed0426397c4b4dc5e4e05b110e7a
     with:
       build_run: ${{ inputs.build_run }}
-      tooling_commit: c46c1704de24cd3e72c1a2050acee3212813fbfe
+      tooling_commit: 93bab4a9caf3ed0426397c4b4dc5e4e05b110e7a
       aspnet_commit: ${{ inputs.aspnet_commit }}
       platform: windows
