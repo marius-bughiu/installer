@@ -1,0 +1,25 @@
+name: Verify ASP.NET Core in the installed Windows SDK
+on:
+  workflow_dispatch:
+    inputs:
+      build_run:
+        description: Canonical Windows SDK build run to test
+        type: string
+        required: true
+      aspnet_commit:
+        description: Exact reviewed ASP.NET Core fixture source SHA
+        type: string
+        required: true
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  regressions:
+    uses: marius-bughiu/dotnet/.github/workflows/test-packaged-aspnet.yml@c46c1704de24cd3e72c1a2050acee3212813fbfe
+    with:
+      build_run: ${{ inputs.build_run }}
+      tooling_commit: c46c1704de24cd3e72c1a2050acee3212813fbfe
+      aspnet_commit: ${{ inputs.aspnet_commit }}
+      platform: windows

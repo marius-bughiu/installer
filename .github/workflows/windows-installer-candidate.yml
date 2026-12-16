@@ -13,6 +13,7 @@ on:
       - '.github/fork-release/test_burn_versions.py'
       - '.github/fork-release/WindowsCandidate.targets'
       - '.github/workflows/windows-installer-candidate.yml'
+      - 'THIRD-PARTY-NOTICES'
       - 'src/redist/redist.csproj'
       - 'src/redist/targets/BundledTemplates.targets'
       - '.github/workflows/fork-build.yml'
