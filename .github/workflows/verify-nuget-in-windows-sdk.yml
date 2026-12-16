@@ -21,10 +21,10 @@ permissions:
 
 jobs:
   regressions:
-    uses: marius-bughiu/dotnet/.github/workflows/test-packaged-nuget.yml@f5da40ca3049b3e59c30ac3f6e8e5149983d9c07
+    uses: marius-bughiu/dotnet/.github/workflows/test-packaged-nuget.yml@ffdd4b805ec23c46bcc099b4ba547fad4db3cc15
     with:
       build_run: ${{ inputs.build_run }}
-      tooling_commit: f5da40ca3049b3e59c30ac3f6e8e5149983d9c07
+      tooling_commit: ffdd4b805ec23c46bcc099b4ba547fad4db3cc15
       nuget_commit: ${{ inputs.nuget_commit }}
       sdk_version: ${{ inputs.sdk_version }}
       layout: windows-installed
