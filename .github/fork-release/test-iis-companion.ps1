@@ -27,7 +27,7 @@ try {
 } finally { $originalZip.Dispose(); $releaseZip.Dispose() }
 
 # Install the IIS role and use Microsoft's module installer to register the standard configuration schema.
-$feature = Install-WindowsFeature Web-Server
+$feature = Install-WindowsFeature Web-Server, Web-WebSockets
 if (-not $feature.Success -or $feature.RestartNeeded.ToString() -eq 'Yes') { throw 'IIS role installation failed.' }
 $bootstrap = Join-Path $env:RUNNER_TEMP 'iis-schema-hosting.exe'
 Invoke-WebRequest -Uri 'https://builds.dotnet.microsoft.com/dotnet/aspnetcore/Runtime/8.0.34/dotnet-hosting-8.0.34-win.exe' -OutFile $bootstrap
@@ -78,10 +78,21 @@ try {
 </Project>
 "@ | Set-Content Candidate.csproj
     @'
+using System;
+using System.Net.WebSockets;
 using Microsoft.AspNetCore.Builder;
 
 var app = WebApplication.Create(args);
-app.MapGet("/", () => "Forever CLR " + System.Environment.Version);
+app.UseWebSockets();
+app.MapGet("/", () => "Forever CLR " + Environment.Version);
+app.MapGet("/socket", async context =>
+{
+    using WebSocket socket = await context.WebSockets.AcceptWebSocketAsync();
+    var message = await socket.ReceiveAsync(new ArraySegment<byte>(new byte[16]), context.RequestAborted);
+    if (message.MessageType != WebSocketMessageType.Close)
+        throw new InvalidOperationException("The ordinary client close was not received.");
+    await socket.CloseAsync(WebSocketCloseStatus.NormalClosure, "Finished", context.RequestAborted);
+});
 app.Run();
 '@ | Set-Content Program.cs
     Invoke-Build @('restore', '--configfile', 'NuGet.Config')
@@ -95,12 +106,20 @@ $encodedDotnet = [Security.SecurityElement]::Escape($dotnet)
     <handlers>
       <add name="aspNetCore" path="*" verb="*" modules="$moduleName" resourceType="Unspecified" />
     </handlers>
-    <aspNetCore processPath="$encodedDotnet" arguments=".\\Candidate.dll" hostingModel="outofprocess" />
+    <aspNetCore processPath="$encodedDotnet" arguments=".\\Candidate.dll" hostingModel="outofprocess">
+      <handlerSettings>
+        <handlerSetting name="debugLevel" value="file,trace" />
+        <handlerSetting name="debugFile" value=".\logs\websocket-lifetime.log" />
+      </handlerSettings>
+    </aspNetCore>
   </system.webServer>
 </configuration>
 "@ | Set-Content -LiteralPath (Join-Path $appRoot 'web.config')
 & icacls.exe $appRoot '/grant' '*S-1-5-32-568:(OI)(CI)(RX)'
 if ($LASTEXITCODE) { throw 'IIS workers require read access to the isolated test app.' }
+$logs = (New-Item -ItemType Directory -Path (Join-Path $appRoot 'logs')).FullName
+& icacls.exe $logs '/grant' '*S-1-5-32-568:(OI)(CI)(M)'
+if ($LASTEXITCODE) { throw 'IIS workers require write access to the isolated trace directory.' }
 
 $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
 $listener.Start()
@@ -126,8 +145,43 @@ try {
             $workerId = [int]$worker.GetAttribute('WP.NAME')
             $loaded = @(Get-Process -Id $workerId -Module | Where-Object ModuleName -eq 'aspnetcorev2_outofprocess.dll')
             if ($loaded.Count -ne 1 -or $loaded[0].FileName -ne $handler) { throw 'IIS did not load the reviewed out-of-process handler.' }
+            $socket = [Net.WebSockets.ClientWebSocket]::new()
+            $timeout = [Threading.CancellationTokenSource]::new([TimeSpan]::FromSeconds(30))
+            try {
+                $socket.ConnectAsync([uri]"ws://127.0.0.1:$port/socket", $timeout.Token).GetAwaiter().GetResult()
+                $socket.CloseAsync([Net.WebSockets.WebSocketCloseStatus]::NormalClosure, 'Finished', $timeout.Token).GetAwaiter().GetResult()
+                if ($socket.State -ne [Net.WebSockets.WebSocketState]::Closed -or
+                    $socket.CloseStatus -ne [Net.WebSockets.WebSocketCloseStatus]::NormalClosure) {
+                    throw 'The ordinary WebSocket session did not finish with a normal close.'
+                }
+            } finally { $timeout.Dispose(); $socket.Dispose() }
+
+            $afterClose = Invoke-WebRequest -Uri "http://127.0.0.1:$port/" -TimeoutSec 30
+            if ($afterClose.StatusCode -ne 200) { throw 'IIS did not serve a request after the normal close.' }
+            $log = Join-Path $logs 'websocket-lifetime.log'
+            $deadline = [DateTime]::UtcNow.AddSeconds(30)
+            $destroyed = 0
+            $constructed = 0
+            while ([DateTime]::UtcNow -lt $deadline) {
+                if (Test-Path -LiteralPath $log) {
+                    $stream = [IO.File]::Open($log, [IO.FileMode]::Open, [IO.FileAccess]::Read,
+                        [IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete)
+                    $reader = [IO.StreamReader]::new($stream)
+                    try { $trace = $reader.ReadToEnd() } finally { $reader.Dispose() }
+                    $constructed = [regex]::Matches($trace, '\bWEBSOCKET_HANDLER::WEBSOCKET_HANDLER\b').Count
+                    $destroyed = [regex]::Matches($trace, '\bWEBSOCKET_HANDLER::~WEBSOCKET_HANDLER\b').Count
+                    if ($destroyed -gt 0) { break }
+                }
+                Start-Sleep -Milliseconds 100
+            }
+            if ($constructed -ne 1 -or $destroyed -ne 1) {
+                throw "Expected one WebSocket handler construction and disposal, got $constructed and $destroyed."
+            }
+
             $receipt = @{
                 archive = $archiveName
+                webSocketNormalClose = $true
+                nativeHandlerLifetimes = $destroyed
                 archiveSha256 = (Get-FileHash -LiteralPath $archive).Hash.ToLowerInvariant()
                 moduleSha256 = (Get-FileHash -LiteralPath $handler).Hash.ToLowerInvariant()
                 response = $response.Content
