@@ -1,13 +1,14 @@
 <Project>
-  <!-- Pin the fork components, leaving stock WindowsDesktop, templates, workload manifests
-       and the .NET Standard targeting pack on their independently versioned upstream inputs. -->
+  <!-- Use the reviewed local runtime, installer, and targeting inputs when supplied. -->
   <Target Name="StageLocalWindowsComponents" AfterTargets="SetupBundledComponents"
           Condition="'$(ForeverWindowsInputs)' != ''">
     <ItemGroup>
       <!-- These downloads are used by Linux packaging and the separate IIS hosting bundle. -->
       <BundledInstallerComponent Remove="AspNetCoreSharedFxBaseRuntimeVersionFile;DownloadedAspNetCoreV2ModuleInstallerFile" />
       <_LocalWindowsComponent Include="@(BundledLayoutComponent);@(BundledInstallerComponent)" />
-      <_LocalWindowsComponent Remove="WinFormsAndWpfSharedFxArchiveFile;DownloadedWinFormsAndWpfSharedFrameworkInstallerFile;DownloadedWindowsDesktopTargetingPackInstallerFile;DownloadedNetStandardTargetingPackInstallerFile" />
+      <_LocalWindowsComponent Remove="WinFormsAndWpfSharedFxArchiveFile;DownloadedWinFormsAndWpfSharedFrameworkInstallerFile;DownloadedWindowsDesktopTargetingPackInstallerFile"
+                              Condition="'$(ForeverWindowsDesktop)' != 'true'" />
+      <_LocalWindowsComponent Remove="DownloadedNetStandardTargetingPackInstallerFile" />
     </ItemGroup>
     <Error Condition="!Exists('$(ForeverWindowsInputs)/%(_LocalWindowsComponent.DownloadFileName)')"
            Text="Missing pinned %(_LocalWindowsComponent.Identity) input %(_LocalWindowsComponent.DownloadFileName)" />

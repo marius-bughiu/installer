@@ -1,56 +1,74 @@
 {
   "aspnet": {
     "repository": "aspnetcore",
-    "run": 49658026014,
-    "sha": "cfd8534934dd0fb64528136c38f94bb0fde3e591",
-    "source": "cfd8534934dd0fb64528136c38f94bb0fde3e591",
-    "id": 16935371818,
+    "run": 49852632045,
+    "sha": "29a38e4fc58ad1d976ae133e4a40e61ecc79374f",
+    "source": "29a38e4fc58ad1d976ae133e4a40e61ecc79374f",
+    "id": 17024553478,
     "name": "windows-aspnetcore-inputs-1",
-    "sha256": "6fa4076c00578496aad4c8f52d7c9fa8ae1bda458af2122013e44974ca6b2f2f"
+    "sha256": "41a842377725486e54d17104a58dbb77cb4e3ac40221eeb40d5d54c10bdd5338"
   },
   "aspnetMsi": {
     "repository": "aspnetcore",
-    "run": 49658026014,
-    "sha": "cfd8534934dd0fb64528136c38f94bb0fde3e591",
-    "source": "cfd8534934dd0fb64528136c38f94bb0fde3e591",
-    "id": 16935791040,
+    "run": 49852632045,
+    "sha": "29a38e4fc58ad1d976ae133e4a40e61ecc79374f",
+    "source": "29a38e4fc58ad1d976ae133e4a40e61ecc79374f",
+    "id": 17025568157,
     "name": "windows-aspnetcore-msi-1",
-    "sha256": "269b28d1e429f355cb7fbd1930f7fed567a4c9e72f98b9f1f233058fb6222f4a"
+    "sha256": "d213497da1ec9d538732603d5152fcb42cf5c1fdcfefd742cce3c7d33cff5d32"
   },
   "apphost-x86": {
     "repository": "runtime",
-    "run": 49657843982,
-    "sha": "6668c0b45b16f04e590bbcc69c8b153b04dcc45e",
-    "source": "6668c0b45b16f04e590bbcc69c8b153b04dcc45e",
-    "id": 16936681930,
+    "run": 49841681984,
+    "sha": "dd2bb6414d0e8a26517d929c1cd693e57282d890",
+    "source": "dd2bb6414d0e8a26517d929c1cd693e57282d890",
+    "id": 17022515189,
     "name": "runtime-apphost-win-x86-1",
-    "sha256": "44cf4e53db1b6d18b879e1fd69ffae5474c2859332d119f88209fe6797109c06"
+    "sha256": "ae2708bf0736379e4efd60999da29e0fccdd72747d734894623fe76604b99283"
   },
   "apphost-arm64": {
     "repository": "runtime",
-    "run": 49657843982,
-    "sha": "6668c0b45b16f04e590bbcc69c8b153b04dcc45e",
-    "source": "6668c0b45b16f04e590bbcc69c8b153b04dcc45e",
-    "id": 16935446981,
+    "run": 49841681984,
+    "sha": "dd2bb6414d0e8a26517d929c1cd693e57282d890",
+    "source": "dd2bb6414d0e8a26517d929c1cd693e57282d890",
+    "id": 17020424332,
     "name": "runtime-apphost-win-arm64-1",
-    "sha256": "72e187d936d45eba879fb62f570fe27664eb28ffec032850fc74c66ca1315610"
+    "sha256": "a7ac698c0f12f73fc8b201ca7fa55bc5cbcf00959cd0f675979ac6c73df52c74"
   },
   "runtime": {
     "repository": "runtime",
-    "run": 49657838547,
-    "sha": "6668c0b45b16f04e590bbcc69c8b153b04dcc45e",
-    "source": "6668c0b45b16f04e590bbcc69c8b153b04dcc45e",
-    "id": 16937009499,
+    "run": 49841681984,
+    "sha": "dd2bb6414d0e8a26517d929c1cd693e57282d890",
+    "source": "dd2bb6414d0e8a26517d929c1cd693e57282d890",
+    "id": 17021858200,
     "name": "runtime-win-x64-1",
-    "sha256": "b4190476ff11b9977af59599f1d488236c20b0e033737a235ba0eb50a4f97eb9"
+    "sha256": "341544852aecc3cef9f2687616b9b680e29a89ab6fcd140290da3d8e3ce5ef51"
   },
   "sdk": {
     "repository": "sdk",
-    "run": 49661659383,
-    "sha": "46a99b08591e57965daffb6e9c3f0df65220431f",
-    "source": "46a99b08591e57965daffb6e9c3f0df65220431f",
-    "id": 16937935513,
+    "run": 49843977694,
+    "sha": "cdfb9d87e909c5f01f1f8ae8c145738c732bfb4e",
+    "source": "cdfb9d87e909c5f01f1f8ae8c145738c732bfb4e",
+    "id": 17023865531,
     "name": "windows-sdk-toolset-1",
-    "sha256": "252e50fb3877298fcf1d2005eeaad49337f0b576540c4de25d213aa4c643d155"
+    "sha256": "1990b7f2d287034c4a53d8847248cb25d4c6ca8b731ef3ffd604036936d0e4ee"
+  },
+  "webTemplates": {
+    "repository": "aspnetcore",
+    "run": 49852633594,
+    "sha": "29a38e4fc58ad1d976ae133e4a40e61ecc79374f",
+    "source": "29a38e4fc58ad1d976ae133e4a40e61ecc79374f",
+    "id": 17026921446,
+    "name": "web-project-templates-1",
+    "sha256": "5a0848e6f135008027d4c07b47d1a5872f67c4faa63cdb27de7fa009a45f0b86"
+  },
+  "windowsdesktop": {
+    "repository": "windowsdesktop",
+    "run": 49848271250,
+    "sha": "2c3df5903a7027f9ca0ceb65755075e90fefde88",
+    "source": "2c3df5903a7027f9ca0ceb65755075e90fefde88",
+    "id": 17023344242,
+    "name": "windowsdesktop-input-1",
+    "sha256": "934a30ab9f78b5b9b46c0a9f4de0f4ff864d3bf2b7f6deafeb45712e9e27fdeb"
   }
 }
