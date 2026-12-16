@@ -91,6 +91,7 @@ function Test-Layout([string]$layout, [string]$label) {
     try {
         @{sdk=@{version=$version;rollForward='disable';allowPrerelease=$true}} | ConvertTo-Json | Set-Content global.json
         '<configuration><packageSources><clear/></packageSources></configuration>' | Set-Content NuGet.Config
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'ServicingChecks.cs') -Destination ServicingChecks.cs
         @"
 <Project Sdk="Microsoft.NET.Sdk.Web"><PropertyGroup><TargetFramework>net8.0</TargetFramework><RuntimeFrameworkVersion>$runtime</RuntimeFrameworkVersion><ImplicitUsings>enable</ImplicitUsings><NuGetAudit>false</NuGetAudit></PropertyGroup></Project>
 "@ | Set-Content Smoke.csproj
@@ -108,6 +109,7 @@ using var client = new HttpClient();
 var url = features.Get<IServerAddressesFeature>()!.Addresses.Single();
 if (await client.GetStringAsync(url) != "Forever CLR Windows SDK") throw new Exception("Unexpected response");
 if (Environment.Version.ToString() != "8.0.1160") throw new Exception($"Unexpected runtime {Environment.Version}");
+ServicingChecks.Run(Environment.GetEnvironmentVariable("DOTNET_ROOT")!);
 Console.WriteLine("Kestrel assembly: " + typeof(Microsoft.AspNetCore.Server.Kestrel.Core.KestrelServerOptions).Assembly.Location);
 await app.StopAsync();
 '@ | Set-Content Program.cs
