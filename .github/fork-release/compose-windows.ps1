@@ -43,6 +43,8 @@ foreach ($prefix in @('dotnet-runtime','dotnet-host','dotnet-hostfxr','dotnet-ta
 }
 foreach ($arch in @('x86','arm64')) { Save-Input "apphost-$arch" "dotnet-apphost-pack-$runtime-win-x64`_$arch.msi" }
 Save-Input aspnet "aspnetcore-runtime-$runtime-win-x64.zip"
+$companionName = "aspnetcore-ancm-$runtime-win-x64.zip"
+Save-Input aspnet $companionName
 # Arcade appends its servicing build stamp to both MSI transport filenames. The signed
 # or unsigned MSI bytes and the embedded WiX payload stay exactly as produced upstream.
 foreach ($prefix in @('aspnetcore-runtime', 'aspnetcore-targeting-pack')) {
@@ -52,6 +54,8 @@ Save-Input aspnetMsi "aspnetcore-runtime-internal-$runtime-win-x64.wixlib"
 foreach ($id in @('Microsoft.NETCore.App.Ref','Microsoft.NETCore.App.Host.win-x64','Microsoft.NETCore.App.Host.win-x86','Microsoft.NETCore.App.Host.win-arm64','Microsoft.AspNetCore.App.Ref')) {
     if (-not (Test-Path -LiteralPath (Join-Path $feed "$id.$runtime.nupkg"))) { throw "Missing source-built $id.$runtime.nupkg" }
 }
+$webTemplatePackage = Join-Path $feed "Microsoft.DotNet.Web.ProjectTemplates.8.0.$runtime.nupkg"
+if (-not (Test-Path -LiteralPath $webTemplatePackage -PathType Leaf)) { throw "Missing $webTemplatePackage" }
 $configPath = Join-Path $root 'NuGet.config'
 $originalConfig = [IO.File]::ReadAllBytes($configPath)
 [xml]$config = Get-Content -Raw -LiteralPath $configPath
@@ -65,7 +69,8 @@ $properties = @("/p:ForeverWindowsInputs=$local", "/p:Version=$version", '/p:Dot
     '/p:MicrosoftDotNetCliUtilsPackageVersion=8.0.134-servicing.26528.8', "/p:MicrosoftAspNetCoreAppRuntimewinx64PackageVersion=$runtime",
     "/p:MicrosoftAspNetCoreAppRefPackageVersion=$runtime", "/p:VSRedistCommonAspNetCoreSharedFrameworkx6480PackageVersion=$runtime",
     "/p:MicrosoftAspNetCoreAppRefInternalPackageVersion=$runtime", '/p:MonoWorkloadManifestVersion=8.0.34',
-    '/p:AspNetCorePackageVersionFor80Templates=8.0.34', '/p:DISABLE_CROSSGEN=1',
+    '/p:AspNetCorePackageVersionFor80Templates=8.0.34',
+    "/p:ForeverWebProjectTemplatesVersion=$runtime", '/p:DISABLE_CROSSGEN=1',
     '/p:SdkBrandName=Forever%20CLR%20.NET%20SDK%208.0.134-forever.1160')
 try {
     $config.Save($configPath)
@@ -76,4 +81,15 @@ $output = New-Item -ItemType Directory -Path (Join-Path $Stage 'files') -Force
 foreach ($ext in @('zip','exe')) {
     $name = "dotnet-sdk-$version-win-x64.$ext"
     Copy-Item -LiteralPath (Join-Path 'artifacts/packages/Release/Shipping' $name) -Destination $output.FullName
+}
+
+$companion = Join-Path $output.FullName $companionName
+Copy-Item -LiteralPath (Join-Path $local $companionName) -Destination $companion
+$companionZip = [IO.Compression.ZipFile]::Open($companion, [IO.Compression.ZipArchiveMode]::Update)
+try {
+    [IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+        $companionZip, (Join-Path $PSScriptRoot 'iis-hosting.md'), 'README.md'
+    ) | Out-Null
+} finally {
+    $companionZip.Dispose()
 }
