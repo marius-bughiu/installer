@@ -25,10 +25,10 @@ permissions:
 
 jobs:
   regressions:
-    uses: marius-bughiu/dotnet/.github/workflows/test-packaged-runtime.yml@58c2efb39947d50e7a0b5219f31c4bc426e6334d
+    uses: marius-bughiu/dotnet/.github/workflows/test-packaged-runtime.yml@f029bd2225049869a40a0313bf327efba799524a
     with:
       build_run: ${{ inputs.build_run }}
-      tooling_commit: 58c2efb39947d50e7a0b5219f31c4bc426e6334d
+      tooling_commit: f029bd2225049869a40a0313bf327efba799524a
       runtime_commit: ${{ inputs.runtime_commit }}
       archive_sha: ${{ inputs.archive_sha }}
       exe_sha: ${{ inputs.exe_sha }}
