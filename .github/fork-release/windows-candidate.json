@@ -46,12 +46,12 @@
   },
   "sdk": {
     "repository": "sdk",
-    "run": 49661659383,
-    "sha": "46a99b08591e57965daffb6e9c3f0df65220431f",
-    "source": "46a99b08591e57965daffb6e9c3f0df65220431f",
-    "id": 16937935513,
+    "run": 49841358032,
+    "sha": "0e3b78d9393ca42366f5d7c2923dc020a3ce7371",
+    "source": "0e3b78d9393ca42366f5d7c2923dc020a3ce7371",
+    "id": 17020098401,
     "name": "windows-sdk-toolset-1",
-    "sha256": "252e50fb3877298fcf1d2005eeaad49337f0b576540c4de25d213aa4c643d155"
+    "sha256": "d6aa1630c68cdef72673273293ec89be7bfe9bac13a1da3c1a6847bc858eb8c2"
   },
   "webTemplates": {
     "repository": "aspnetcore",
