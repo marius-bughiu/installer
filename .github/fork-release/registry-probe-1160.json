@@ -1,0 +1,260 @@
+{
+  "train": "10.0.16",
+  "approved_preview_sha256": {
+    "dotnet": "19d09ba6c958ccc4a9231dc40727904e18662b39924115ef50ee1b08ec3f81d9",
+    "runtime": "2ebdc4fcd365483a8a0edd3d15b03373be74a26bb33db91f021c20f4de85ce1a",
+    "aspnetcore": "9ac314ea8e80957902ce52315d92244cefb79fbe54a0eb2775a2318bed17c8ba",
+    "sdk": "0899efb37d467b089f728ec848bfe29e85f8b6be65c2f5903a2a42c486e3a031",
+    "installer": "a102be3876154152de31ac518e2e62c54dbfffad09b5bc6404e8e14c8bbca3f5",
+    "NuGet.Client": "a6f355a633a1289ff3a7ee25f5882941ded86e996f0000a6946caf6d882b8a25",
+    "diagnostics": "b611c56012529f92d70dc15399b7e36a53ad129ff11b7d378e2214e030f15c73"
+  },
+  "original_packages": [
+    {
+      "id": "dotnet-counters",
+      "version": "7.0.421101-forever.1160",
+      "sha256": "e8c5cbada9d67c5401654745a22996a9278658e31bec0effca6eda11e6644552",
+      "repository": "diagnostics"
+    },
+    {
+      "id": "dotnet-gcdump",
+      "version": "7.0.421101-forever.1160",
+      "sha256": "0fd03127719409a2f64bb6cc779ef0773530ac056f7054dc8f7088f74db26d57",
+      "repository": "diagnostics"
+    },
+    {
+      "id": "dotnet-stack",
+      "version": "7.0.421101-forever.1160",
+      "sha256": "abb51398deb6045e632c1bb8b4180dec30792b1657bba1f5077d36cf85680a6d",
+      "repository": "diagnostics"
+    },
+    {
+      "id": "dotnet-trace",
+      "version": "7.0.421101-forever.1160",
+      "sha256": "708f10e3562a869aa648287aac11d702b22a269e34dee47d8da32819e9ddb2a6",
+      "repository": "diagnostics"
+    },
+    {
+      "id": "Microsoft.AspNetCore.App.Ref",
+      "version": "8.0.1160",
+      "sha256": "1530dde84cd0fb82a6616089bf68fd15582b8aedba888c155ee52528962c8e49",
+      "repository": "aspnetcore"
+    },
+    {
+      "id": "Microsoft.AspNetCore.App.Runtime.linux-x64",
+      "version": "8.0.1160",
+      "sha256": "cad64b938daba24e77efcf84b6e75d3f1c6425c9cd2d91616f9dd286a48fbfb3",
+      "repository": "aspnetcore"
+    },
+    {
+      "id": "Microsoft.AspNetCore.App.Runtime.win-x64",
+      "version": "8.0.1160",
+      "sha256": "9adb5c1b9d32c520bb925f101893cb23af4823a17522dd263608a35696f85f34",
+      "repository": "installer"
+    },
+    {
+      "id": "Microsoft.AspNetCore.Grpc.JsonTranscoding",
+      "version": "8.0.1160",
+      "sha256": "00d39530626f5dc2ee7e4a72ebfd91e79aa739903432a3d211697438e136bb18",
+      "repository": "aspnetcore"
+    },
+    {
+      "id": "Microsoft.AspNetCore.JsonPatch",
+      "version": "8.0.1160",
+      "sha256": "023058575d8a1b9ec135614a9214d5c7e2b81583769b72b7ee8bb45486a17c2c",
+      "repository": "aspnetcore"
+    },
+    {
+      "id": "Microsoft.AspNetCore.Mvc.NewtonsoftJson",
+      "version": "8.0.1160",
+      "sha256": "6799a0a404b290080b4b24f6e4f28450eb534b9409281833dcff769997dcb15c",
+      "repository": "aspnetcore"
+    },
+    {
+      "id": "Microsoft.Diagnostics.NETCore.Client",
+      "version": "0.2.0-ci.23211.1.forever.1160",
+      "sha256": "6d8e116ee8f3a3489d866c72b6cfca68033b90b6afb93d64ff2eaf1d64ed502b",
+      "repository": "diagnostics"
+    },
+    {
+      "id": "Microsoft.DotNet.ApiCompat.Task",
+      "version": "8.0.134-forever.1160",
+      "sha256": "9f8c48f08e2b37d751b2d90837328aeaa55bf5690567f70bcb591ee69d6d8b6e",
+      "repository": "sdk"
+    },
+    {
+      "id": "Microsoft.DotNet.ApiCompat.Tool",
+      "version": "8.0.134-forever.1160",
+      "sha256": "0b3ff516dc9e9549459138564996269a94dfecb0f0d419306eb472ca8f32d985",
+      "repository": "sdk"
+    },
+    {
+      "id": "Microsoft.NET.Build.Containers",
+      "version": "8.0.134-forever.1160",
+      "sha256": "37540dc640929a859cb103ddda1984777002ef8dce96d77877dc726ec28c5aa2",
+      "repository": "sdk"
+    },
+    {
+      "id": "Microsoft.NETCore.App.Crossgen2.win-x64",
+      "version": "8.0.1160",
+      "sha256": "41b3be3bebe314866dc2fffabbaddbeb21db008d0f5c5feace0540f2f4430a88",
+      "repository": "installer"
+    },
+    {
+      "id": "Microsoft.NETCore.App.Host.linux-x64",
+      "version": "8.0.1160",
+      "sha256": "0b27d183276028ef5d70a0e6213c23309212affee67c179bae35739dc6609280",
+      "repository": "runtime"
+    },
+    {
+      "id": "Microsoft.NETCore.App.Host.win-x64",
+      "version": "8.0.1160",
+      "sha256": "12a684c4f653a57f61b66daf3fe88a014befbcfa3f8a29f806d8a162a94415ee",
+      "repository": "installer"
+    },
+    {
+      "id": "Microsoft.NETCore.App.Ref",
+      "version": "8.0.1160",
+      "sha256": "6fc178ed8e4987c1057a2bddc8c438d0b9a0f2c7b1aa739de4af8746fb3cbd52",
+      "repository": "runtime"
+    },
+    {
+      "id": "Microsoft.NETCore.App.Runtime.linux-x64",
+      "version": "8.0.1160",
+      "sha256": "6a15696ebaa06d9ddd5115231a6a1ad1d57ba05c051e146a51e91726520c30b3",
+      "repository": "runtime"
+    },
+    {
+      "id": "Microsoft.NETCore.App.Runtime.win-x64",
+      "version": "8.0.1160",
+      "sha256": "fb3692342ee2a8ab933afe54b380a61085c1394d5c9ddb7630c453faeb4685f6",
+      "repository": "installer"
+    },
+    {
+      "id": "Microsoft.WindowsDesktop.App.Ref",
+      "version": "8.0.1160",
+      "sha256": "504add37ab91ee360f1d945baf56bc3be88362ffcad8f249020376e3edea6606",
+      "repository": "installer"
+    },
+    {
+      "id": "Microsoft.WindowsDesktop.App.Runtime.win-x64",
+      "version": "8.0.1160",
+      "sha256": "c6d8bba915361a530beb4ffc5d7e2c7c2830eeb142ca4dd836ba11e8b950863f",
+      "repository": "installer"
+    },
+    {
+      "id": "NuGet.Build.Tasks",
+      "version": "6.8.2-forever.1160",
+      "sha256": "0404a69570fae91470c0d8b30d7ea36f7e4266ea72820eddd06b73b4c4cac89a",
+      "repository": "NuGet.Client"
+    },
+    {
+      "id": "NuGet.CommandLine",
+      "version": "6.8.2-forever.1160",
+      "sha256": "ad9386b3fc69f623c29d2e2cafea027fb48f795ac0eb2b3460021971a4b34a4c",
+      "repository": "NuGet.Client"
+    },
+    {
+      "id": "NuGet.Commands",
+      "version": "6.8.2-forever.1160",
+      "sha256": "0fb7a8d0395146017e4ad28cf20bdd52de2572a929c198ac7651e219ee107351",
+      "repository": "NuGet.Client"
+    },
+    {
+      "id": "NuGet.Common",
+      "version": "6.8.2-forever.1160",
+      "sha256": "ed2cb042f2d2d5bdd0e7ad8e5b742c03a4d6942e4e6f26b702b3aab6b9215377",
+      "repository": "NuGet.Client"
+    },
+    {
+      "id": "NuGet.Configuration",
+      "version": "6.8.2-forever.1160",
+      "sha256": "d0c36eaf71a20c0fe0699535ee077bd243dec86b1d32d93dac75f5d5d2f1766f",
+      "repository": "NuGet.Client"
+    },
+    {
+      "id": "NuGet.Credentials",
+      "version": "6.8.2-forever.1160",
+      "sha256": "ba5166db869c72fa42e4aa5b4b73929c8ff760a4667607285e258bee22bb6d58",
+      "repository": "NuGet.Client"
+    },
+    {
+      "id": "NuGet.DependencyResolver.Core",
+      "version": "6.8.2-forever.1160",
+      "sha256": "66462067a8e2ec57bc4e4e63fc46d5574d893ac3241562e1eea5d19e68d32deb",
+      "repository": "NuGet.Client"
+    },
+    {
+      "id": "NuGet.Frameworks",
+      "version": "6.8.2-forever.1160",
+      "sha256": "18a3c0300ce8c2a2a17b3a98a78ea45932c841f8460ebe51e77a84e913f50a65",
+      "repository": "NuGet.Client"
+    },
+    {
+      "id": "NuGet.LibraryModel",
+      "version": "6.8.2-forever.1160",
+      "sha256": "f4f7fb05d7e7549d8787430604c6e92e0e7a88f81dd6e50f623614561cf893b5",
+      "repository": "NuGet.Client"
+    },
+    {
+      "id": "NuGet.PackageManagement",
+      "version": "6.8.2-forever.1160",
+      "sha256": "86e67fb77ba95ba8aa1c6aa0e7386f7af909067b7f94849db13b418e7cb824c1",
+      "repository": "NuGet.Client"
+    },
+    {
+      "id": "NuGet.Packaging",
+      "version": "6.8.2-forever.1160",
+      "sha256": "466e05e0afaae0c7312eb920538478f9b07e9692c35836472647fb9d07961e3a",
+      "repository": "NuGet.Client"
+    },
+    {
+      "id": "NuGet.Packaging.Core",
+      "version": "6.8.2-forever.1160",
+      "sha256": "ed918b1ce58406a19f57d24bad2155fe52c4571cbfd20464aa3ee3ec5b0753ed",
+      "repository": "NuGet.Client"
+    },
+    {
+      "id": "NuGet.ProjectModel",
+      "version": "6.8.2-forever.1160",
+      "sha256": "6ff692d98cab8b62adfd5fa7f797072eee9955300ba23e00779a988295ba29dc",
+      "repository": "NuGet.Client"
+    },
+    {
+      "id": "NuGet.Protocol",
+      "version": "6.8.2-forever.1160",
+      "sha256": "ff768760b00c4d436032eed6a2395d1209cca393ce3abffd7b0101d40987b412",
+      "repository": "NuGet.Client"
+    },
+    {
+      "id": "NuGet.Resolver",
+      "version": "6.8.2-forever.1160",
+      "sha256": "5a0ebfbf0ef37bff24959bc69e7c0c4c6c5c1ff036d2cb47810c566534624a40",
+      "repository": "NuGet.Client"
+    },
+    {
+      "id": "NuGet.Versioning",
+      "version": "6.8.2-forever.1160",
+      "sha256": "59f67c672d296b2b72551dffcb2dc71635c75db3dc60864b25c516c3b1c5ae90",
+      "repository": "NuGet.Client"
+    },
+    {
+      "id": "System.Formats.Cbor",
+      "version": "8.0.1160",
+      "sha256": "9a1d421a484cf9183e212099e3d47947ec6b0fc5c0e77380e3a4e9255308df9e",
+      "repository": "runtime"
+    },
+    {
+      "id": "System.Net.Http.WinHttpHandler",
+      "version": "8.0.1160",
+      "sha256": "dced29b42f0c65f48ae9348987cfde415af3a2ef2b02e44459ff3cb277c4a540",
+      "repository": "runtime"
+    },
+    {
+      "id": "System.Security.Cryptography.Cose",
+      "version": "8.0.1160",
+      "sha256": "b1a3f235b79c5d85ef33f6b55a478242ce1af69499616b3595a9b17b5539cc42",
+      "repository": "runtime"
+    }
+  ]
+}

@@ -1,59 +1,22 @@
-name: Verify Forever SDK platform scope
-on:
-  workflow_dispatch:
-    inputs:
-      build_run:
-        description: Canonical Windows SDK build run to inspect
-        type: string
-        required: true
-      runtime:
-        description: Expected Forever runtime version
-        type: string
-        required: true
-      sdk:
-        description: Expected Forever SDK version
-        type: string
-        required: true
+name: Verify the live original-ID GitHub NuGet packages
+on: workflow_dispatch
 
 permissions:
-  actions: read
   contents: read
+  packages: read
 
 jobs:
-  scope:
-    if: github.repository == 'marius-bughiu/installer' && github.ref == 'refs/heads/release/8.0.1xx'
+  packages:
+    if: github.repository == 'marius-bughiu/installer' && github.ref == 'refs/heads/verification/8.0.1160-public-package-readback'
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out the pinned package inventory and read-only verifier
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: marius-bughiu/dotnet
-          ref: d27098f31d5f4a51725b03f8dee65d47e8b20fe2
           sparse-checkout: .github/fork-release
           persist-credentials: false
-      - name: Confirm the successful source-matched Windows SDK candidate
-        id: candidate
+      - name: Verify the published versions, package hashes and manifests
         env:
-          GH_TOKEN: ${{ github.token }}
-          INPUT_RUN: ${{ inputs.build_run }}
-          INPUT_TAG: verify-platform-scope
-        run: python3 .github/fork-release/release.py source
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          artifact-ids: ${{ steps.candidate.outputs.artifact_id }}
-          run-id: ${{ inputs.build_run }}
-          github-token: ${{ github.token }}
-          path: candidate
-          merge-multiple: true
-      - name: Verify optional and Unix-only binaries are absent from the packaged Windows SDK
-        env:
-          RUNTIME_VERSION: ${{ inputs.runtime }}
-          SDK_VERSION: ${{ inputs.sdk }}
-          SOURCE_COMMIT: ${{ steps.candidate.outputs.commit }}
-        run: |
-          set -euo pipefail
-          test "$SOURCE_COMMIT" = "$GITHUB_SHA"
-          shopt -s nullglob
-          archives=(candidate/files/dotnet-sdk-*-win-x64.zip)
-          test "${#archives[@]}" -eq 1
-          python3 .github/fork-release/verify-platform-scope.py "${archives[0]}" windows \
-            --runtime "$RUNTIME_VERSION" --sdk "$SDK_VERSION"
+          PACKAGES_READ_TOKEN: ${{ github.token }}
+        run: python3 .github/fork-release/registry-probe-1160.py
