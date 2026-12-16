@@ -72,6 +72,28 @@ $properties = @("/p:ForeverWindowsInputs=$local", "/p:Version=$version", '/p:Dot
     '/p:AspNetCorePackageVersionFor80Templates=8.0.34',
     "/p:ForeverWebProjectTemplatesVersion=$runtime", '/p:DISABLE_CROSSGEN=1',
     '/p:SdkBrandName=Forever%20CLR%20.NET%20SDK%208.0.134-forever.1160')
+if ($pins.ContainsKey('windowsdesktop')) {
+    $manifestPath = Join-Path $Inputs 'windowsdesktop/manifest.json'
+    $desktopManifest = Get-Content -Raw -LiteralPath $manifestPath | ConvertFrom-Json -AsHashtable
+    if ($desktopManifest.source -ne $pins.windowsdesktop.source -or $desktopManifest.version -ne $runtime) {
+        throw 'Unexpected Windows Desktop source or version.'
+    }
+    foreach ($entry in $desktopManifest.files) {
+        $product = Get-Item -LiteralPath (Join-Path (Split-Path $manifestPath) $entry.file)
+        if ($product.Length -ne $entry.bytes -or (Get-FileHash $product.FullName).Hash -ne $entry.sha256) {
+            throw "Invalid Windows Desktop receipt entry: $($entry.file)"
+        }
+    }
+    Save-Input windowsdesktop "windowsdesktop-runtime-$runtime-win-x64.zip"
+    foreach ($prefix in @('windowsdesktop-runtime','windowsdesktop-targeting-pack')) {
+        Save-Input windowsdesktop "$prefix-$runtime-win-x64.msi"
+    }
+    foreach ($id in @('Microsoft.WindowsDesktop.App.Ref','Microsoft.WindowsDesktop.App.Runtime.win-x64')) {
+        if (-not (Test-Path -LiteralPath (Join-Path $feed "$id.$runtime.nupkg"))) { throw "Missing $id.$runtime.nupkg." }
+    }
+    $properties += @('/p:ForeverWindowsDesktop=true', "/p:MicrosoftWindowsDesktopAppRuntimewinx64PackageVersion=$runtime",
+        "/p:MicrosoftWindowsDesktopAppRuntimePackageVersion=$runtime", "/p:MicrosoftWindowsDesktopAppRefPackageVersion=$runtime")
+}
 try {
     $config.Save($configPath)
     & .\build.cmd -configuration Release -architecture x64 -pack @properties

@@ -47,6 +47,16 @@ foreach ($arch in @('x64','x86','arm64')) {
     $expected["packs/$id/$runtime/$asset"] = Get-PayloadHash $package $asset
 }
 foreach ($dll in $toolReceipt.assemblies.Keys) { $expected["sdk/$version/$dll"] = $toolReceipt.assemblies[$dll].sha256 }
+$desktopVersion = '8.0.34'
+if ($pins.ContainsKey('windowsdesktop')) {
+    $desktopVersion = $runtime
+    $desktopZip = Get-SoleFile (Join-Path $Inputs 'windowsdesktop') "windowsdesktop-runtime-$desktopVersion-win-x64.zip"
+    $desktopRoot = "shared/Microsoft.WindowsDesktop.App/$desktopVersion"
+    foreach ($member in @('System.Windows.Forms.dll', 'Microsoft.WindowsDesktop.App.deps.json', 'Microsoft.WindowsDesktop.App.runtimeconfig.json')) {
+        $path = "$desktopRoot/$member"
+        $expected[$path] = Get-PayloadHash $desktopZip $path
+    }
+}
 $templates = "Microsoft.DotNet.Web.ProjectTemplates.8.0.$runtime.nupkg"
 $templateHash = (Get-FileHash -LiteralPath (Get-SoleFile (Join-Path $Inputs 'webTemplates') $templates)).Hash
 function Test-Layout([string]$layout, [string]$label) {
@@ -58,8 +68,8 @@ function Test-Layout([string]$layout, [string]$label) {
     if ((Get-FileHash -LiteralPath $bundledTemplates).Hash -ne $templateHash) {
         throw "$label embedded web template package differs from the verified input"
     }
-    $desktop = Join-Path $layout 'shared/Microsoft.WindowsDesktop.App/8.0.34/Microsoft.WindowsDesktop.App.deps.json'
-    if (-not (Test-Path -LiteralPath $desktop)) { throw "$label missing upstream WindowsDesktop 8.0.34" }
+    $desktop = Join-Path $layout "shared/Microsoft.WindowsDesktop.App/$desktopVersion/Microsoft.WindowsDesktop.App.deps.json"
+    if (-not (Test-Path -LiteralPath $desktop)) { throw "$label missing Windows Desktop $desktopVersion" }
     $sdkPath = Join-Path $layout "sdk/$version"
     # Visual Studio's insertion packages build separately from the redistributed SDK.
     if (@(Get-ChildItem -LiteralPath $sdkPath -Recurse -File -Filter 'hostfxr.dll').Count -ne 0) {
@@ -105,6 +115,30 @@ await app.StopAsync();
         Invoke-Dotnet $hostPath @('restore','Smoke.csproj','--configfile','NuGet.Config') | Out-Host
         Invoke-Dotnet $hostPath @('build','Smoke.csproj','-c','Release','--no-restore') | Out-Host
         Invoke-Dotnet $hostPath @('run','--project','Smoke.csproj','-c','Release','--no-build','--no-restore') | Out-Host
+        if ($pins.ContainsKey('windowsdesktop')) {
+            New-Item -ItemType Directory -Path Desktop | Out-Null
+            @"
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net8.0-windows</TargetFramework><UseWindowsForms>true</UseWindowsForms><RuntimeFrameworkVersion>$runtime</RuntimeFrameworkVersion><OutputType>Exe</OutputType></PropertyGroup></Project>
+"@ | Set-Content Desktop/SmokeDesktop.csproj
+            @'
+using System;
+using System.IO;
+using System.Windows.Forms;
+
+DataObject store = new();
+store.SetData(DataFormats.Text, true, "Forever CLR");
+if (store.GetData(DataFormats.UnicodeText) is not string text || text != "Forever CLR")
+    throw new InvalidOperationException("The serviced clipboard data store did not preserve text.");
+string assembly = typeof(DataObject).Assembly.Location;
+string expected = Path.GetFullPath(args[0]);
+if (!string.Equals(assembly, expected, StringComparison.OrdinalIgnoreCase))
+    throw new InvalidOperationException($"Unexpected WinForms assembly: {assembly}");
+Console.WriteLine(assembly);
+'@ | Set-Content Desktop/Program.cs
+            Invoke-Dotnet $hostPath @('restore','Desktop/SmokeDesktop.csproj','--configfile','NuGet.Config') | Out-Host
+            Invoke-Dotnet $hostPath @('run','--project','Desktop/SmokeDesktop.csproj','-c','Release','--no-restore','--',
+                (Join-Path $layout "shared/Microsoft.WindowsDesktop.App/$desktopVersion/System.Windows.Forms.dll")) | Out-Host
+        }
         $checks[$label] = 'Pinned SDK and framework, source hashes, offline restore, build and Kestrel loopback request passed.'
     } finally { Pop-Location }
 }
@@ -135,5 +169,5 @@ if ($LASTEXITCODE) { throw 'Native installer identity check failed.' }
 $process = Start-Process -FilePath $installer -ArgumentList @('/install','/quiet','/norestart','/log', "$env:RUNNER_TEMP\forever-sdk-install.log") -Wait -PassThru
 if ($process.ExitCode -notin @(0,3010)) { Get-Content "$env:RUNNER_TEMP/forever-sdk-install.log" -Tail 100; throw "WiX Burn returned $($process.ExitCode)" }
 Test-Layout $installed 'installer'
-$receipt = [ordered]@{sdk=$version;runtime=$runtime;source=(git rev-parse HEAD);inputs=$pins;authenticode=@{status=$signature.Status.ToString();signer=$signer};runtimeIdentifier='win-x64';apphostTargets=@('win-x64','win-x86','win-arm64');windowsDesktop='8.0.34';checkedBinaries=$expected;webProjectTemplateSha256=$templateHash;checks=$checks}
+$receipt = [ordered]@{sdk=$version;runtime=$runtime;source=(git rev-parse HEAD);inputs=$pins;authenticode=@{status=$signature.Status.ToString();signer=$signer};runtimeIdentifier='win-x64';apphostTargets=@('win-x64','win-x86','win-arm64');windowsDesktop=$desktopVersion;checkedBinaries=$expected;webProjectTemplateSha256=$templateHash;checks=$checks}
 $receipt | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath (Join-Path $env:RUNNER_TEMP 'installer-receipt.json')

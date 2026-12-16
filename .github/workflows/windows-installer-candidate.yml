@@ -82,7 +82,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          foreach ($component in @('runtime','apphost-x86','apphost-arm64','aspnet','aspnetMsi','webTemplates','sdk')) {
+          $components = @('runtime','apphost-x86','apphost-arm64','aspnet','aspnetMsi','webTemplates','sdk')
+          $pins = Get-Content -Raw .github/fork-release/windows-candidate.json | ConvertFrom-Json -AsHashtable
+          if ($pins.ContainsKey('windowsdesktop')) { $components += 'windowsdesktop' }
+          foreach ($component in $components) {
             python candidate-helper/.github/fork-release/fetch-candidate.py .github/fork-release/windows-candidate.json $component "$env:RUNNER_TEMP/inputs/$component"
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
           }
