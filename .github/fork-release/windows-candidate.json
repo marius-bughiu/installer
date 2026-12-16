@@ -1,21 +1,21 @@
 {
   "aspnet": {
     "repository": "aspnetcore",
-    "run": 49832889054,
-    "sha": "39cafd2241b658ab1eeebef7cfe486c3e5c0c55e",
-    "source": "39cafd2241b658ab1eeebef7cfe486c3e5c0c55e",
-    "id": 17017481132,
+    "run": 49852632045,
+    "sha": "29a38e4fc58ad1d976ae133e4a40e61ecc79374f",
+    "source": "29a38e4fc58ad1d976ae133e4a40e61ecc79374f",
+    "id": 17024553478,
     "name": "windows-aspnetcore-inputs-1",
-    "sha256": "4af18ff4134a32fe5fe30999a29b084484d03fda1634cbb915b6fa82c2efb7c2"
+    "sha256": "41a842377725486e54d17104a58dbb77cb4e3ac40221eeb40d5d54c10bdd5338"
   },
   "aspnetMsi": {
     "repository": "aspnetcore",
-    "run": 49832889054,
-    "sha": "39cafd2241b658ab1eeebef7cfe486c3e5c0c55e",
-    "source": "39cafd2241b658ab1eeebef7cfe486c3e5c0c55e",
-    "id": 17017617156,
+    "run": 49852632045,
+    "sha": "29a38e4fc58ad1d976ae133e4a40e61ecc79374f",
+    "source": "29a38e4fc58ad1d976ae133e4a40e61ecc79374f",
+    "id": 17025568157,
     "name": "windows-aspnetcore-msi-1",
-    "sha256": "e3a46127178e62c77f511ac20338ec381b80ca4670fc4505157e0e48a0a83659"
+    "sha256": "d213497da1ec9d538732603d5152fcb42cf5c1fdcfefd742cce3c7d33cff5d32"
   },
   "apphost-x86": {
     "repository": "runtime",
@@ -55,12 +55,12 @@
   },
   "webTemplates": {
     "repository": "aspnetcore",
-    "run": 49832886714,
-    "sha": "39cafd2241b658ab1eeebef7cfe486c3e5c0c55e",
-    "source": "39cafd2241b658ab1eeebef7cfe486c3e5c0c55e",
-    "id": 17017226434,
+    "run": 49852633594,
+    "sha": "29a38e4fc58ad1d976ae133e4a40e61ecc79374f",
+    "source": "29a38e4fc58ad1d976ae133e4a40e61ecc79374f",
+    "id": 17026921446,
     "name": "web-project-templates-1",
-    "sha256": "b8ae7fd6f0e5dbb22451b8140f8f5f5aab5181714e9f86eacf334df4f715b4cd"
+    "sha256": "5a0848e6f135008027d4c07b47d1a5872f67c4faa63cdb27de7fa009a45f0b86"
   },
   "windowsdesktop": {
     "repository": "windowsdesktop",

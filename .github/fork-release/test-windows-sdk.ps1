@@ -121,6 +121,7 @@ await app.StopAsync();
         if ($selected -ne $version) { throw "$label selected $selected instead of $version" }
         Invoke-Dotnet $hostPath @('--list-runtimes') | Out-Host
         Invoke-Dotnet $hostPath @('restore','Smoke.csproj','--configfile','NuGet.Config') | Out-Host
+        Invoke-Dotnet $hostPath @('format','whitespace','Smoke.csproj','--no-restore','--include','Program.cs') | Out-Host
         Invoke-Dotnet $hostPath @('build','Smoke.csproj','-c','Release','--no-restore') | Out-Host
         Invoke-Dotnet $hostPath @('run','--project','Smoke.csproj','-c','Release','--no-build','--no-restore') | Out-Host
         if ($pins.ContainsKey('windowsdesktop')) {
@@ -219,5 +220,71 @@ if ($LASTEXITCODE) { throw 'Native installer identity check failed.' }
 $process = Start-Process -FilePath $installer -ArgumentList @('/install','/quiet','/norestart','/log', "$env:RUNNER_TEMP\forever-sdk-install.log") -Wait -PassThru
 if ($process.ExitCode -notin @(0,3010)) { Get-Content "$env:RUNNER_TEMP/forever-sdk-install.log" -Tail 100; throw "WiX Burn returned $($process.ExitCode)" }
 Test-Layout $installed 'installer'
+if ($pins.ContainsKey('windowsdesktop')) {
+    $project = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'forever-sdk-self-contained')
+    $packSource = (Resolve-Path -LiteralPath (Join-Path $Stage 'packages')).Path
+    $encodedSource = [Security.SecurityElement]::Escape($packSource)
+    $hostPath = Join-Path $installed 'dotnet.exe'
+    Push-Location $project.FullName
+    try {
+        @{sdk=@{version=$version;rollForward='disable';allowPrerelease=$true}} | ConvertTo-Json | Set-Content global.json
+        "<configuration><packageSources><clear/><add key='forever-packs' value='$encodedSource'/></packageSources></configuration>" | Set-Content NuGet.Config
+        @'
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <NuGetAudit>false</NuGetAudit>
+  </PropertyGroup>
+</Project>
+'@ | Set-Content SelfContained.csproj
+        @'
+using System.Windows.Forms;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
+
+if (Environment.Version.ToString() != args[0])
+    throw new InvalidOperationException($"Unexpected self-contained runtime {Environment.Version}");
+DataObject store = new();
+store.SetData(DataFormats.Text, true, "Forever CLR");
+if (store.GetData(DataFormats.UnicodeText) is not string text || text != "Forever CLR")
+    throw new InvalidOperationException("The self-contained WinForms app did not preserve text.");
+foreach (Type product in new [] { typeof(object), typeof(KestrelServerOptions), typeof(DataObject) })
+{
+    string path = product.Assembly.Location;
+    if (!Path.GetFullPath(path).StartsWith(AppContext.BaseDirectory, StringComparison.OrdinalIgnoreCase))
+        throw new InvalidOperationException($"{path} was loaded outside the app directory.");
+    Console.WriteLine(path);
+}
+'@ | Set-Content Program.cs
+        $env:DOTNET_CLI_HOME = $project.FullName
+        $env:NUGET_PACKAGES = Join-Path $project.FullName 'cache'
+        Invoke-Dotnet $hostPath @('restore','SelfContained.csproj','-r','win-x64','-p:SelfContained=true','--configfile','NuGet.Config') | Out-Host
+        $assets = Get-Content -Raw 'obj/project.assets.json' | ConvertFrom-Json -AsHashtable
+        $downloads = @($assets['project']['frameworks'].Values | ForEach-Object { $_['downloadDependencies'] })
+        Invoke-Dotnet $hostPath @('publish','SelfContained.csproj','-r','win-x64','--self-contained','true',
+            '-c','Release','--no-restore','-o','published') | Out-Host
+
+        $packAssemblies = @{
+            'Microsoft.NETCore.App.Runtime.win-x64' = 'System.Private.CoreLib.dll'
+            'Microsoft.AspNetCore.App.Runtime.win-x64' = 'Microsoft.AspNetCore.Server.Kestrel.Core.dll'
+            'Microsoft.WindowsDesktop.App.Runtime.win-x64' = 'System.Windows.Forms.dll'
+        }
+        $packChecks = [ordered]@{}
+        foreach ($id in ($packAssemblies.Keys | Sort-Object)) {
+            $matching = @($downloads | Where-Object { $_.name -eq $id -and $_.version -eq "[$runtime, $runtime]" })
+            if ($matching.Count -ne 1) { throw "Expected one $id $runtime download in the self-contained restore." }
+            $name = $packAssemblies[$id]
+            $source = Join-Path $packSource "$id.$runtime.nupkg"
+            $embedded = Get-PayloadHash $source "runtimes/win-x64/lib/net8.0/$name"
+            $published = (Get-FileHash -LiteralPath "published/$name").Hash
+            if ($embedded -ne $published) { throw "Self-contained binary differs from $id for $name." }
+            $packChecks[$id] = @{version=$runtime;packageSha256=(Get-FileHash -LiteralPath $source).Hash;assembly=$name;assemblySha256=$published}
+        }
+        & .\published\SelfContained.exe $runtime
+        if ($LASTEXITCODE) { throw "The self-contained Windows app failed: $LASTEXITCODE." }
+        $checks['selfContainedWinX64'] = @{offlineRestore=$true;executed=$true;runtimePacks=$packChecks}
+    } finally { Pop-Location }
+}
 $receipt = [ordered]@{sdk=$version;runtime=$runtime;source=(git rev-parse HEAD);inputs=$pins;authenticode=@{status=$signature.Status.ToString();signer=$signer};runtimeIdentifier='win-x64';apphostTargets=@('win-x64','win-x86','win-arm64');windowsDesktop=$desktopVersion;checkedBinaries=$expected;webProjectTemplateSha256=$templateHash;checks=$checks}
 $receipt | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath (Join-Path $env:RUNNER_TEMP 'installer-receipt.json')

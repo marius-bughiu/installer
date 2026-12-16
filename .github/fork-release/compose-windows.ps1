@@ -105,6 +105,25 @@ foreach ($ext in @('zip','exe')) {
     Copy-Item -LiteralPath (Join-Path 'artifacts/packages/Release/Shipping' $name) -Destination $output.FullName
 }
 
+if ($pins.ContainsKey('windowsdesktop')) {
+    # These are SDK-resolved runtime packs. Stage their producer nupkgs with the
+    # original IDs for GitHub Packages, alongside the Windows distribution files.
+    $packageStage = New-Item -ItemType Directory -Path (Join-Path $Stage 'packages')
+    $windowsPacks = @(
+        'Microsoft.NETCore.App.Host.win-x64',
+        'Microsoft.NETCore.App.Runtime.win-x64',
+        'Microsoft.NETCore.App.Crossgen2.win-x64',
+        'Microsoft.AspNetCore.App.Runtime.win-x64',
+        'Microsoft.WindowsDesktop.App.Ref',
+        'Microsoft.WindowsDesktop.App.Runtime.win-x64'
+    )
+    foreach ($id in $windowsPacks) {
+        $package = Join-Path $feed "$id.$runtime.nupkg"
+        if (-not (Test-Path -LiteralPath $package -PathType Leaf)) { throw "Missing $id.$runtime.nupkg for self-contained Windows publish." }
+        Copy-Item -LiteralPath $package -Destination $packageStage.FullName
+    }
+}
+
 $companion = Join-Path $output.FullName $companionName
 Copy-Item -LiteralPath (Join-Path $local $companionName) -Destination $companion
 $companionZip = [IO.Compression.ZipFile]::Open($companion, [IO.Compression.ZipArchiveMode]::Update)
