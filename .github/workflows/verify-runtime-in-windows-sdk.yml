@@ -1,0 +1,35 @@
+name: Verify the runtime in the installed Windows SDK
+on:
+  workflow_dispatch:
+    inputs:
+      build_run:
+        description: Canonical Windows SDK build run to test
+        type: string
+        required: true
+      runtime_commit:
+        description: Exact reviewed runtime fixture source SHA
+        type: string
+        required: true
+      archive_sha:
+        description: SDK ZIP SHA-256 from the prepared inventory
+        type: string
+        required: true
+      exe_sha:
+        description: SDK installer EXE SHA-256 from the prepared inventory
+        type: string
+        required: true
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  regressions:
+    uses: marius-bughiu/dotnet/.github/workflows/test-packaged-runtime.yml@58c2efb39947d50e7a0b5219f31c4bc426e6334d
+    with:
+      build_run: ${{ inputs.build_run }}
+      tooling_commit: 58c2efb39947d50e7a0b5219f31c4bc426e6334d
+      runtime_commit: ${{ inputs.runtime_commit }}
+      archive_sha: ${{ inputs.archive_sha }}
+      exe_sha: ${{ inputs.exe_sha }}
+      platform: windows
