@@ -9,9 +9,11 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
-function Get-BundleMetadata([string]$Path) {
+function Get-BundleMetadata([string]$Path, [string]$SdkVersion) {
     $version = (Get-Item -LiteralPath $Path).VersionInfo
-    if ($version.ProductName -cne 'Forever CLR' -or $version.CompanyName -cne 'Forever CLR' -or
+    if ($version.ProductName -cne "Forever CLR .NET SDK $SdkVersion (x64)" -or
+        $version.CompanyName -cne 'Forever CLR' -or
+        $version.LegalCopyright -cne 'Copyright (c) Microsoft Corporation. All rights reserved.' -or
         $version.ProductVersion -notmatch '^8\.[0-9]+\.[0-9]+\.[0-9]+$') {
         throw "Unexpected Forever CLR Burn product metadata in $Path."
     }
@@ -45,14 +47,15 @@ $bundles = @(Get-ChildItem -LiteralPath (Join-Path $Stage 'files') -File -Filter
 if ($bundles.Count -ne 1 -or $bundles[0].Name -notmatch '^dotnet-sdk-(8\.0\.[0-9]+-forever\.([0-9]{4}))-win-x64\.exe$') {
     throw 'Expected exactly one Forever CLR Windows x64 SDK bundle.'
 }
+$sdkVersion = $Matches[1]
 $trainSuffix = $Matches[2]
 $bundle = $bundles[0].FullName
 if ($Operation -ne 'inspect' -and $trainSuffix -eq '1160') {
     throw 'The 8.0.1160 installer is already published. Use a new release revision for signing.'
 }
-$version = Get-BundleMetadata $bundle
+$version = Get-BundleMetadata $bundle $sdkVersion
 if ($Operation -eq 'inspect') {
-    Write-Host "Verified Forever CLR bundle metadata for native product version $version."
+    Write-Host "Verified Forever CLR .NET SDK $sdkVersion (x64) PE name, publisher and copyright for native product version $version."
     return
 }
 $insignia = Join-Path $SigningDirectory 'wix/insignia.exe'
@@ -77,23 +80,23 @@ switch ($Operation) {
         $engineDirectory = New-Item -ItemType Directory -Path (Join-Path $SigningDirectory 'engine-input')
         $engine = Join-Path $engineDirectory.FullName 'engine.exe'
         & $insignia -nologo -ib $bundle -o $engine
-        if ($LASTEXITCODE -ne 0 -or (Get-BundleMetadata $engine) -cne $version) {
+        if ($LASTEXITCODE -ne 0 -or (Get-BundleMetadata $engine $sdkVersion) -cne $version) {
             throw 'WiX could not detach the matching Forever CLR Burn engine.'
         }
-        "version=$version" >> $env:GITHUB_OUTPUT
+        "version=$version", "sdk-version=$sdkVersion" >> $env:GITHUB_OUTPUT
     }
     'reattach' {
-        if ((Get-BundleMetadata $signedEngine) -cne $version) { throw 'Signed engine PE version changed.' }
+        if ((Get-BundleMetadata $signedEngine $sdkVersion) -cne $version) { throw 'Signed engine PE version changed.' }
         $null = Get-VerifiedSignature $signedEngine
         $bundleDirectory = New-Item -ItemType Directory -Path (Join-Path $SigningDirectory 'bundle-input')
         $reattached = Join-Path $bundleDirectory.FullName 'installer.exe'
         & $insignia -nologo -ab $signedEngine $bundle -o $reattached
-        if ($LASTEXITCODE -ne 0 -or (Get-BundleMetadata $reattached) -cne $version) {
+        if ($LASTEXITCODE -ne 0 -or (Get-BundleMetadata $reattached $sdkVersion) -cne $version) {
             throw 'WiX could not reattach the signed Forever CLR Burn engine.'
         }
     }
     'stage' {
-        if ((Get-BundleMetadata $signedBundle) -cne $version) { throw 'Signed bundle PE version changed.' }
+        if ((Get-BundleMetadata $signedBundle $sdkVersion) -cne $version) { throw 'Signed bundle PE version changed.' }
         $signature = Get-VerifiedSignature $signedBundle
         $signature['engine'] = Get-VerifiedSignature $signedEngine
         $source = git rev-parse HEAD
