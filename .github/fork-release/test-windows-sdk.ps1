@@ -214,12 +214,12 @@ $installer = Join-Path $files "dotnet-sdk-$version-win-x64.exe"
 $signature = Get-AuthenticodeSignature -LiteralPath $installer
 $signer = if ($signature.SignerCertificate) { $signature.SignerCertificate.Subject } else { $null }
 Write-Host "Windows installer Authenticode status: $($signature.Status), signer: $signer"
-$source = git rev-parse HEAD
+$sourceCommit = git rev-parse HEAD
 if ($LASTEXITCODE -ne 0) { throw 'Expected an installer source checkout.' }
 $authenticode = @{status=$signature.Status.ToString(); signer=$signer}
 if ($RequireSigning) {
     $evidence = Get-Content -LiteralPath (Join-Path $Stage 'evidence/installer-signing.json') -Raw | ConvertFrom-Json -AsHashtable
-    if ($evidence.source -cne $source -or $signature.Status -ne 'Valid' -or
+    if ($evidence.source -cne $sourceCommit -or $signature.Status -ne 'Valid' -or
         $evidence.authenticode.status -cne 'Valid' -or $signer -cne $evidence.authenticode.signer -or
         -not $signature.TimeStamperCertificate -or $signature.TimeStamperCertificate.Subject -cne $evidence.authenticode.timestamp -or
         (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash -ine $evidence.authenticode.sha256) {
@@ -301,5 +301,5 @@ foreach (Type product in new [] { typeof(object), typeof(KestrelServerOptions), 
         $checks['selfContainedWinX64'] = @{offlineRestore=$true;executed=$true;runtimePacks=$packChecks}
     } finally { Pop-Location }
 }
-$receipt = [ordered]@{sdk=$version;runtime=$runtime;source=$source;inputs=$pins;authenticode=$authenticode;bundleId=$bundleId;runtimeIdentifier='win-x64';apphostTargets=@('win-x64','win-x86','win-arm64');windowsDesktop=$desktopVersion;checkedBinaries=$expected;webProjectTemplateSha256=$templateHash;checks=$checks}
+$receipt = [ordered]@{sdk=$version;runtime=$runtime;source=$sourceCommit;inputs=$pins;authenticode=$authenticode;bundleId=$bundleId;runtimeIdentifier='win-x64';apphostTargets=@('win-x64','win-x86','win-arm64');windowsDesktop=$desktopVersion;checkedBinaries=$expected;webProjectTemplateSha256=$templateHash;checks=$checks}
 $receipt | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath (Join-Path $env:RUNNER_TEMP 'installer-receipt.json')
