@@ -23,7 +23,7 @@ function Get-VerifiedSignature([string]$Path) {
     if ($signature.Status -ne 'Valid' -or $signature.SignatureType -ne 'Authenticode' -or
         -not $signature.SignerCertificate -or -not $signature.TimeStamperCertificate -or
         $signature.SignerCertificate.Subject -cne $ExpectedSigner -or
-        $signature.SignerCertificate.GetNameInfo('SimpleName', $false) -cne 'SignPath Foundation') {
+        $signature.SignerCertificate.GetNameInfo('SimpleName', $false) -ine 'SignPath Foundation') {
         throw "Expected a valid, timestamped SignPath Foundation signature on $Path. Windows reported $($signature.Status)."
     }
     $sdk = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits/10/bin'
