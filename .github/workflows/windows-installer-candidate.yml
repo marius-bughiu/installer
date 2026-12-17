@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/fork-release/windows-candidate.json'
       - '.github/fork-release/compose-windows.ps1'
+      - '.github/fork-release/sign-windows-bundle.ps1'
       - '.github/fork-release/test-windows-sdk.ps1'
       - '.github/fork-release/ServicingChecks.cs'
       - '.github/fork-release/test-iis-companion.ps1'
@@ -14,9 +15,13 @@ on:
       - '.github/fork-release/test_burn_versions.py'
       - '.github/fork-release/WindowsCandidate.targets'
       - '.github/workflows/windows-installer-candidate.yml'
+      - '.signpath/**'
       - 'THIRD-PARTY-NOTICES'
       - 'src/redist/redist.csproj'
       - 'src/redist/targets/BundledTemplates.targets'
+      - 'src/redist/targets/GenerateMSIs.targets'
+      - 'src/redist/targets/packaging/windows/clisdk/bundle.wxs'
+      - 'src/redist/targets/packaging/windows/clisdk/generatebundle.ps1'
       - '.github/workflows/fork-build.yml'
 permissions:
   contents: read
@@ -58,23 +63,31 @@ jobs:
           }
   installer:
     needs: inputs
-    if: needs.inputs.outputs.pinned == 'true' && (github.event.pull_request.head.repo.full_name == github.repository || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/release/8.0.1xx'))
+    if: >-
+      needs.inputs.outputs.pinned == 'true' &&
+      ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) ||
+       (github.event_name == 'workflow_dispatch' && github.repository == 'marius-bughiu/installer' &&
+        github.ref == 'refs/heads/release/8.0.1xx'))
     runs-on: windows-2022
     timeout-minutes: 180
+    outputs:
+      unsigned: ${{ steps.unsigned.outputs.artifact-id }}
     steps:
       - run: git config --global core.longpaths true
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - name: Get the immutable SDK candidate tooling revision
+      - &candidate-source
+        name: Get the immutable SDK candidate tooling revision
         id: source
         shell: pwsh
         run: |
           $pins = Get-Content -Raw '.github/fork-release/windows-candidate.json' | ConvertFrom-Json
           if ($pins.sdk.source -notmatch '^[a-f0-9]{40}$') { throw 'Expected an immutable SDK source commit.' }
           "sha=$($pins.sdk.source)" >> $env:GITHUB_OUTPUT
-      - name: Check out the SDK artifact verifier
+      - &candidate-verifier
+        name: Check out the SDK artifact verifier
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: marius-bughiu/sdk
@@ -82,7 +95,8 @@ jobs:
           sparse-checkout: .github/fork-release
           path: candidate-helper
           persist-credentials: false
-      - name: Verify the component builds and artifact digests
+      - &candidate-inputs
+        name: Verify the component builds and artifact digests
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
@@ -100,20 +114,157 @@ jobs:
       - name: Assemble the native Burn installer and Windows SDK ZIP
         shell: pwsh
         run: ./.github/fork-release/compose-windows.ps1 -Inputs "$env:RUNNER_TEMP/inputs" -Stage "$env:RUNNER_TEMP/installer-stage"
+      - name: Verify the unsigned bundle meets the SignPath metadata requirements
+        shell: pwsh
+        run: ./.github/fork-release/sign-windows-bundle.ps1 -Operation inspect -Stage "$env:RUNNER_TEMP/installer-stage" -SigningDirectory "$env:RUNNER_TEMP/signing"
+      - name: Hand the unsigned build to the signing job
+        if: github.event_name == 'workflow_dispatch'
+        id: unsigned
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-unsigned-stage-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/installer-stage
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
       - name: Install, restore, build and run each product against its pinned components
+        if: github.event_name == 'pull_request'
         shell: pwsh
         run: ./.github/fork-release/test-windows-sdk.ps1 -Inputs "$env:RUNNER_TEMP/inputs" -Stage "$env:RUNNER_TEMP/installer-stage"
       - name: Verify the staged module in a Windows IIS out-of-process app
+        if: github.event_name == 'pull_request'
         shell: pwsh
         run: ./.github/fork-release/test-iis-companion.ps1 -Inputs "$env:RUNNER_TEMP/inputs" -Stage "$env:RUNNER_TEMP/installer-stage"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ${{ github.event_name == 'workflow_dispatch' && format('release-input-{0}', github.run_attempt) || format('windows-installer-candidate-{0}', github.run_attempt) }}
+          name: windows-installer-candidate-${{ github.run_attempt }}
           path: ${{ runner.temp }}/installer-stage
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
       - name: Save the installer source and test receipt
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-installer-receipt-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/installer-receipt.json
+            ${{ runner.temp }}/iis-companion-receipt.json
+          if-no-files-found: error
+          retention-days: 7
+  sign:
+    needs: installer
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.repository == 'marius-bughiu/installer' &&
+      github.ref == 'refs/heads/release/8.0.1xx'
+    environment: windows-code-signing
+    runs-on: windows-2022
+    timeout-minutes: 180
+    permissions:
+      contents: read
+      actions: read
+    env:
+      SIGNPATH_SIGNER_SUBJECT: ${{ vars.SIGNPATH_SIGNER_SUBJECT }}
+    steps:
+      - name: Require configured SignPath release credentials
+        env:
+          SIGNPATH_CONFIGURED: ${{ secrets.SIGNPATH_API_TOKEN != '' }}
+          SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          SIGNPATH_PROJECT_SLUG: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+        shell: pwsh
+        run: |
+          if ($env:SIGNPATH_CONFIGURED -ne 'true' -or
+              [string]::IsNullOrWhiteSpace($env:SIGNPATH_ORGANIZATION_ID) -or
+              [string]::IsNullOrWhiteSpace($env:SIGNPATH_PROJECT_SLUG) -or
+              [string]::IsNullOrWhiteSpace($env:SIGNPATH_SIGNER_SUBJECT)) {
+            throw 'Configure the SignPath project, expected certificate subject and submitter token in windows-code-signing.'
+          }
+      - run: git config --global core.longpaths true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Download the immutable installer assembly from this run
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.installer.outputs.unsigned }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/installer-stage
+      - name: Detach the Burn engine and verify the project and native version
+        id: detach
+        shell: pwsh
+        run: ./.github/fork-release/sign-windows-bundle.ps1 -Operation detach -Stage "$env:RUNNER_TEMP/installer-stage" -SigningDirectory "$env:RUNNER_TEMP/signing"
+      - name: Upload the unsigned Burn engine for origin verification
+        id: engine
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-unsigned-engine-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/signing/engine-input/engine.exe
+          if-no-files-found: error
+          retention-days: 7
+      - name: Request SignPath signing for the Burn engine
+        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: windows-bundle-engine
+          github-artifact-id: ${{ steps.engine.outputs.artifact-id }}
+          parameters: 'version: ${{ toJSON(steps.detach.outputs.version) }}'
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: ${{ runner.temp }}/signing/engine-signed
+      - name: Verify the signature and reattach the signed Burn engine
+        shell: pwsh
+        run: ./.github/fork-release/sign-windows-bundle.ps1 -Operation reattach -Stage "$env:RUNNER_TEMP/installer-stage" -SigningDirectory "$env:RUNNER_TEMP/signing" -ExpectedSigner "$env:SIGNPATH_SIGNER_SUBJECT"
+      - name: Upload the rebuilt Burn bundle for origin verification
+        id: bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-unsigned-bundle-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/signing/bundle-input/installer.exe
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+      - name: Request SignPath signing for the final SDK installer
+        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: windows-sdk-bundle
+          github-artifact-id: ${{ steps.bundle.outputs.artifact-id }}
+          parameters: 'version: ${{ toJSON(steps.detach.outputs.version) }}'
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: ${{ runner.temp }}/signing/bundle-signed
+      - name: Verify the signed bytes and write the release evidence
+        shell: pwsh
+        run: ./.github/fork-release/sign-windows-bundle.ps1 -Operation stage -Stage "$env:RUNNER_TEMP/installer-stage" -SigningDirectory "$env:RUNNER_TEMP/signing" -ExpectedSigner "$env:SIGNPATH_SIGNER_SUBJECT"
+      - *candidate-source
+      - *candidate-verifier
+      - *candidate-inputs
+      - name: Install, restore, build and run the signed SDK against its pinned components
+        shell: pwsh
+        run: ./.github/fork-release/test-windows-sdk.ps1 -Inputs "$env:RUNNER_TEMP/inputs" -Stage "$env:RUNNER_TEMP/installer-stage" -RequireSigning
+      - name: Verify the staged module in a Windows IIS out-of-process app
+        shell: pwsh
+        run: ./.github/fork-release/test-iis-companion.ps1 -Inputs "$env:RUNNER_TEMP/inputs" -Stage "$env:RUNNER_TEMP/installer-stage"
+      - name: Verify the cached signed engine, repair and uninstall
+        shell: pwsh
+        run: ./.github/fork-release/sign-windows-bundle.ps1 -Operation maintenance -Stage "$env:RUNNER_TEMP/installer-stage" -SigningDirectory "$env:RUNNER_TEMP/signing" -ExpectedSigner "$env:SIGNPATH_SIGNER_SUBJECT"
+      - name: Save signed candidate for read-only preview
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-input-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/installer-stage
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+      - name: Save the signed installer and IIS test receipts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-installer-receipt-${{ github.run_attempt }}

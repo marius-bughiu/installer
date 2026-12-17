@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$Inputs,[Parameter(Mandatory)][string]$Stage)
+param([Parameter(Mandatory)][string]$Inputs,[Parameter(Mandatory)][string]$Stage,[switch]$RequireSigning)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $version = '8.0.134-forever.1160'
@@ -214,9 +214,24 @@ $installer = Join-Path $files "dotnet-sdk-$version-win-x64.exe"
 $signature = Get-AuthenticodeSignature -LiteralPath $installer
 $signer = if ($signature.SignerCertificate) { $signature.SignerCertificate.Subject } else { $null }
 Write-Host "Windows installer Authenticode status: $($signature.Status), signer: $signer"
+$source = git rev-parse HEAD
+if ($LASTEXITCODE -ne 0) { throw 'Expected an installer source checkout.' }
+$authenticode = @{status=$signature.Status.ToString(); signer=$signer}
+if ($RequireSigning) {
+    $evidence = Get-Content -LiteralPath (Join-Path $Stage 'evidence/installer-signing.json') -Raw | ConvertFrom-Json -AsHashtable
+    if ($evidence.source -cne $source -or $signature.Status -ne 'Valid' -or
+        $evidence.authenticode.status -cne 'Valid' -or $signer -cne $evidence.authenticode.signer -or
+        -not $signature.TimeStamperCertificate -or $signature.TimeStamperCertificate.Subject -cne $evidence.authenticode.timestamp -or
+        (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash -ine $evidence.authenticode.sha256) {
+        throw 'The installer selected for testing does not match the verified signing evidence.'
+    }
+    $authenticode = $evidence.authenticode
+}
 
-python .github/fork-release/verify-burn.py $installer $version $runtime
-if ($LASTEXITCODE) { throw 'Native installer identity check failed.' }
+$bundleId = python .github/fork-release/verify-burn.py $installer $version $runtime --registration-id
+$nativeRegistration = [Guid]::Empty
+if ($LASTEXITCODE -ne 0 -or -not [Guid]::TryParse($bundleId, [ref]$nativeRegistration)) { throw 'Native installer identity check failed.' }
+Write-Host "Validated native Burn registration $bundleId for SDK $version with .NET and ASP.NET Core $runtime."
 $process = Start-Process -FilePath $installer -ArgumentList @('/install','/quiet','/norestart','/log', "$env:RUNNER_TEMP\forever-sdk-install.log") -Wait -PassThru
 if ($process.ExitCode -notin @(0,3010)) { Get-Content "$env:RUNNER_TEMP/forever-sdk-install.log" -Tail 100; throw "WiX Burn returned $($process.ExitCode)" }
 Test-Layout $installed 'installer'
@@ -286,5 +301,5 @@ foreach (Type product in new [] { typeof(object), typeof(KestrelServerOptions), 
         $checks['selfContainedWinX64'] = @{offlineRestore=$true;executed=$true;runtimePacks=$packChecks}
     } finally { Pop-Location }
 }
-$receipt = [ordered]@{sdk=$version;runtime=$runtime;source=(git rev-parse HEAD);inputs=$pins;authenticode=@{status=$signature.Status.ToString();signer=$signer};runtimeIdentifier='win-x64';apphostTargets=@('win-x64','win-x86','win-arm64');windowsDesktop=$desktopVersion;checkedBinaries=$expected;webProjectTemplateSha256=$templateHash;checks=$checks}
+$receipt = [ordered]@{sdk=$version;runtime=$runtime;source=$source;inputs=$pins;authenticode=$authenticode;bundleId=$bundleId;runtimeIdentifier='win-x64';apphostTargets=@('win-x64','win-x86','win-arm64');windowsDesktop=$desktopVersion;checkedBinaries=$expected;webProjectTemplateSha256=$templateHash;checks=$checks}
 $receipt | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath (Join-Path $env:RUNNER_TEMP 'installer-receipt.json')

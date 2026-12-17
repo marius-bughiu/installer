@@ -34,7 +34,8 @@ param(
     [Parameter(Mandatory=$true)][string]$Architecture,
     [Parameter(Mandatory=$true)][string]$DotNetRuntimeVersion,
     [Parameter(Mandatory=$true)][string]$AspNetCoreVersion,
-    [Parameter(Mandatory=$true)][string]$SDKProductBandVersion
+    [Parameter(Mandatory=$true)][string]$SDKProductBandVersion,
+    [switch]$ForeverBranding
 )
 
 function RunCandleForBundle
@@ -44,7 +45,9 @@ function RunCandleForBundle
 
     Write-Information "Running candle for bundle.."
 
-    $candleOutput = .\candle.exe -nologo `
+    $branding = @()
+    if ($ForeverBranding) { $branding = @('-dForeverClrBundle=1') }
+    $candleOutput = .\candle.exe -nologo @branding `
         -dDotnetSrc="$inputDir" `
         -dMicrosoftEula="$PSScriptRoot\dummyeula.rtf" `
         -dProductMoniker="$ProductMoniker" `

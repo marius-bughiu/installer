@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       operation:
-        description: Validate packaging or build a publishable product candidate
+        description: Validate packaging or build a SignPath-signed product candidate
         type: choice
         options: [validate, build]
         default: validate

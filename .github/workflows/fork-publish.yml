@@ -50,7 +50,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: marius-bughiu/dotnet
-          ref: 618c48c19f3c7acd9f7579fe65ec70fd23938f53
+          ref: ce5c1f8f9bade22b0e278fa04cf6537b9d08bcb2
           path: tooling
           sparse-checkout: .github/fork-release
           persist-credentials: false
@@ -150,7 +150,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: marius-bughiu/dotnet
-          ref: 618c48c19f3c7acd9f7579fe65ec70fd23938f53
+          ref: ce5c1f8f9bade22b0e278fa04cf6537b9d08bcb2
           path: tooling
           sparse-checkout: .github/fork-release
           persist-credentials: false
@@ -187,7 +187,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: marius-bughiu/dotnet
-          ref: 618c48c19f3c7acd9f7579fe65ec70fd23938f53
+          ref: ce5c1f8f9bade22b0e278fa04cf6537b9d08bcb2
           path: tooling
           sparse-checkout: .github/fork-release
           persist-credentials: false

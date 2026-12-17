@@ -51,8 +51,12 @@ def verify(exe, sdk, runtime):
     if registration is None:
         raise ValueError("Missing WiX Burn registration")
     verify_registration(registration.attrib["Version"], sdk)
-    print("Validated SDK, runtime and ASP.NET Core versions and native registration", registration.attrib["Version"])
+    return registration.attrib["Id"], registration.attrib["Version"]
 
 
 if __name__ == "__main__":
-    verify(Path(sys.argv[1]), sys.argv[2], sys.argv[3])
+    registration_id, registration_version = verify(Path(sys.argv[1]), sys.argv[2], sys.argv[3])
+    if sys.argv[4:] == ["--registration-id"]:
+        print(registration_id)
+    else:
+        print("Validated SDK, runtime and ASP.NET Core versions and native registration", registration_version)
