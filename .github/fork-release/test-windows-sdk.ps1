@@ -1,5 +1,10 @@
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$Inputs,[Parameter(Mandatory)][string]$Stage,[switch]$RequireSigning)
+param(
+    [Parameter(Mandatory)][string]$Inputs,
+    [Parameter(Mandatory)][string]$Stage,
+    [switch]$RequireSigning,
+    [switch]$CheckRegisteredDisplayName
+)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $version = '8.0.134-forever.1160'
@@ -234,6 +239,21 @@ if ($LASTEXITCODE -ne 0 -or -not [Guid]::TryParse($bundleId, [ref]$nativeRegistr
 Write-Host "Validated native Burn registration $bundleId for SDK $version with .NET and ASP.NET Core $runtime."
 $process = Start-Process -FilePath $installer -ArgumentList @('/install','/quiet','/norestart','/log', "$env:RUNNER_TEMP\forever-sdk-install.log") -Wait -PassThru
 if ($process.ExitCode -notin @(0,3010)) { Get-Content "$env:RUNNER_TEMP/forever-sdk-install.log" -Tail 100; throw "WiX Burn returned $($process.ExitCode)" }
+if ($RequireSigning -or $CheckRegisteredDisplayName) {
+    $registrationId = $nativeRegistration.ToString('B')
+    $uninstallKeys = @(
+        "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\$registrationId"
+        "HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\$registrationId"
+    )
+    $keys = @($uninstallKeys | Where-Object { Test-Path -LiteralPath $_ })
+    if ($keys.Count -ne 1) { throw 'Expected one Apps and Features entry for the installed SDK bundle.' }
+    $registered = Get-ItemProperty -LiteralPath $keys[0] -Name DisplayName, Publisher
+    if ($registered.DisplayName -cne "Forever CLR .NET SDK $version (x64)" -or $registered.Publisher -cne 'Forever CLR') {
+        throw "Unexpected SDK Apps and Features display name or publisher: $($registered.DisplayName) / $($registered.Publisher)"
+    }
+    Write-Host "Verified Apps and Features entry '$($registered.DisplayName)' by '$($registered.Publisher)'."
+    $checks['bundleRegistration'] = @{displayName=$registered.DisplayName; publisher=$registered.Publisher}
+}
 Test-Layout $installed 'installer'
 if ($pins.ContainsKey('windowsdesktop')) {
     $project = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'forever-sdk-self-contained')

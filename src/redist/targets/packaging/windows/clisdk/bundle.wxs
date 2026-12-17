@@ -6,7 +6,7 @@
   <?include "Variables.wxi" ?>
 
   <?ifdef ForeverClrBundle ?>
-    <?define BundleProductName = "Forever CLR" ?>
+    <?define BundleProductName = "Forever CLR .NET SDK $(var.NugetVersion) ($(sys.BUILDARCH))" ?>
     <?define BundleManufacturer = "Forever CLR" ?>
   <?else?>
     <?define BundleProductName = "$(var.ProductName)" ?>
@@ -14,6 +14,7 @@
   <?endif?>
   <Bundle Name="$(var.BundleProductName)" Manufacturer="$(var.BundleManufacturer)"
           Version="$(var.SDKBundleVersion)" UpgradeCode="$(var.UpgradeCode)"
+          Copyright="Copyright (c) $(var.Manufacturer). All rights reserved."
           AboutUrl="https://aka.ms/netcorehelp/"
           Compressed="yes">
 
