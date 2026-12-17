@@ -5,7 +5,14 @@
      xmlns:util="http://schemas.microsoft.com/wix/UtilExtension">
   <?include "Variables.wxi" ?>
 
-  <Bundle Name="$(var.ProductName)" Manufacturer="$(var.Manufacturer)"
+  <?ifdef ForeverClrBundle ?>
+    <?define BundleProductName = "Forever CLR" ?>
+    <?define BundleManufacturer = "Forever CLR" ?>
+  <?else?>
+    <?define BundleProductName = "$(var.ProductName)" ?>
+    <?define BundleManufacturer = "$(var.Manufacturer)" ?>
+  <?endif?>
+  <Bundle Name="$(var.BundleProductName)" Manufacturer="$(var.BundleManufacturer)"
           Version="$(var.SDKBundleVersion)" UpgradeCode="$(var.UpgradeCode)"
           AboutUrl="https://aka.ms/netcorehelp/"
           Compressed="yes">
